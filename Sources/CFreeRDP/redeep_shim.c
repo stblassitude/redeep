@@ -706,6 +706,15 @@ int redeep_session_start(redeep_session_t* session)
 
     notify_state(session, REDEEP_STATE_CONNECTING);
 
+    /* A stop requested before the run loop started (e.g. Cancel clicked while
+       connecting) — bail out immediately instead of connecting. */
+    if (session->stop_event &&
+        WaitForSingleObject(session->stop_event, 0) == WAIT_OBJECT_0)
+    {
+        notify_state(session, REDEEP_STATE_FAILED);
+        return -1;
+    }
+
     if (!freerdp_connect(instance))
     {
         notify_state(session, REDEEP_STATE_FAILED);
@@ -746,6 +755,10 @@ void redeep_session_stop(redeep_session_t* session)
 {
     if (!session)
         return;
+
+    /* Abort an in-progress connection so stop() takes effect even while
+       freerdp_connect is blocked on the network. */
+    freerdp_abort_connect_context(&session->context.context);
 
     if (session->stop_event)
         (void)SetEvent(session->stop_event);
