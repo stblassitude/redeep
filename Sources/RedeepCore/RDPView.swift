@@ -52,7 +52,11 @@ public final class RDPView: NSView {
             return
         }
 
-        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGBitmapInfo(rawValue: 0x0006).rawValue
+        // FreeRDP's primary buffer is a XRGB32 framebuffer: memory layout
+        // [X, R, G, B] (padding byte first, then R, G, B).
+        // CGBitmapInfo must therefore describe a 32-bit big-endian word whose
+        // most significant bits (the X padding) are ignored.
+        let bitmapInfo = CGBitmapInfo(rawValue: CGImageByteOrderInfo.order32Big.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)
 
         bitmapContext = CGContext(
             data: UnsafeMutableRawPointer(mutating: buffer),
@@ -96,7 +100,9 @@ public final class RDPView: NSView {
         guard width > 0, height > 0 else { return }
 
         let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGBitmapInfo(rawValue: 0x0006).rawValue
+        // The cursor is rendered by FreeRDP as RGBA32: memory layout [R, G, B, A]
+        // (non-premultiplied).
+        let bitmapInfo = CGBitmapInfo(rawValue: CGImageByteOrderInfo.order32Big.rawValue | CGImageAlphaInfo.last.rawValue)
 
         guard let cgImage = data.withUnsafeBytes({ (ptr: UnsafeRawBufferPointer) -> CGImage? in
             guard let base = ptr.baseAddress else { return nil }
@@ -109,7 +115,7 @@ public final class RDPView: NSView {
                 bitsPerPixel: 32,
                 bytesPerRow: Int(width) * 4,
                 space: colorSpace,
-                bitmapInfo: CGBitmapInfo(rawValue: bitmapInfo),
+                bitmapInfo: bitmapInfo,
                 provider: provider,
                 decode: nil,
                 shouldInterpolate: true,

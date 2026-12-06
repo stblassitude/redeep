@@ -116,7 +116,7 @@ static BOOL redeep_pointer_new(rdpContext* context, rdpPointer* pointer)
     if (!context || !pointer || !context->gdi)
         return FALSE;
 
-    const size_t size = 4 * pointer->width * pointer->height; /* BGRA32 */
+    const size_t size = 4 * pointer->width * pointer->height; /* RGBA32 */
     BYTE* data = winpr_aligned_malloc(size, 16);
     if (!data)
         return FALSE;
