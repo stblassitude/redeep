@@ -17,7 +17,9 @@ struct ConnectionView: View {
     @FocusState private var hostnameFocused: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
+        let isConnecting = viewModel.phase == .connecting
+
+        return VStack(spacing: 0) {
             Spacer()
 
             VStack(spacing: 14) {
@@ -52,6 +54,7 @@ struct ConnectionView: View {
                         fieldRow("Domain", text: $domain, placeholder: "WORKGROUP")
                     }
                 }
+                .disabled(isConnecting)
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
@@ -63,6 +66,7 @@ struct ConnectionView: View {
                             .toggleStyle(.checkbox)
                     }
                 }
+                .disabled(isConnecting)
 
                 if let error = viewModel.errorMessage {
                     Text(error)
@@ -72,25 +76,43 @@ struct ConnectionView: View {
 
                 HStack {
                     Spacer()
-                    Button {
-                        viewModel.config = RDPConnectionConfig(
-                            hostname: hostname,
-                            port: UInt16(port) ?? 3389,
-                            username: username,
-                            password: password,
-                            domain: domain,
-                            desktopWidth: UInt32(desktopWidth) ?? 1280,
-                            desktopHeight: UInt32(desktopHeight) ?? 800,
-                            acceptAllCertificates: acceptAllCerts
-                        )
-                        viewModel.connect()
-                    } label: {
-                        Label("Connect", systemImage: "power")
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(minWidth: 160, minHeight: 36)
+                    if isConnecting {
+                        // Visible feedback while the connection is in flight —
+                        // without this the click appears to do nothing.
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Connecting…")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.secondary)
+
+                            Button("Cancel") {
+                                viewModel.disconnect()
+                            }
+                            .buttonStyle(.bordered)
+                            .frame(minWidth: 90, minHeight: 36)
+                        }
+                        .frame(minWidth: 160, minHeight: 36)
+                    } else {
+                        Button {
+                            viewModel.config = RDPConnectionConfig(
+                                hostname: hostname,
+                                port: UInt16(port) ?? 3389,
+                                username: username,
+                                password: password,
+                                domain: domain,
+                                desktopWidth: UInt32(desktopWidth) ?? 1280,
+                                desktopHeight: UInt32(desktopHeight) ?? 800,
+                                acceptAllCertificates: acceptAllCerts
+                            )
+                            viewModel.connect()
+                        } label: {
+                            Label("Connect", systemImage: "power")
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(minWidth: 160, minHeight: 36)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(hostname.isEmpty)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(hostname.isEmpty)
                     Spacer()
                 }
             }

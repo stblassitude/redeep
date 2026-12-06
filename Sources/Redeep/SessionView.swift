@@ -35,6 +35,13 @@ struct SessionView: View {
         }
         .onAppear {
             setupView()
+            // The view can appear already-connected: phase and isConnected are
+            // set in the same synchronous block, so .onChange may not fire.
+            // Wire the view up here — .onChange only covers later transitions.
+            if viewModel.isConnected, let rdpView {
+                rdpView.sessionDidConnect()
+                DispatchQueue.main.async { self.makeFirstResponder(rdpView) }
+            }
         }
         .onDisappear {
             rdpView = nil

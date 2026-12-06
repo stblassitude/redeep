@@ -3,7 +3,11 @@ import RedeepCore
 
 /// Top-level view: shows the connection form, then hands off to the session.
 struct ContentView: View {
-    @State private var viewModel = ContentViewModel()
+    // @StateObject (not @State) — the phase-based switch must re-render when
+    // the view model publishes changes. Plain @State would never subscribe to
+    // objectWillChange, so the phase transition (form -> session view) would
+    // be invisible and clicking Connect would appear to do nothing.
+    @StateObject private var viewModel = ContentViewModel()
 
     var body: some View {
         Group {
@@ -42,14 +46,23 @@ final class ContentViewModel: ObservableObject {
 
     private(set) var session: RDPSession?
 
+    /// Set when the user cancelled the connection — suppresses the
+    /// "Connection failed" message for the resulting .failed state.
+    private var userRequestedStop = false
+
     /// Begin a connection attempt.
     func connect() {
+        // Guard against duplicate connections: a click while one is in flight
+        // would leak the old session's worker thread and re-wire callbacks.
+        guard phase != .connecting else { return }
+
         guard !config.hostname.isEmpty else {
             errorMessage = "Please enter a hostname."
             return
         }
 
         errorMessage = nil
+        userRequestedStop = false
         phase = .connecting
         isConnected = false
 
@@ -71,6 +84,7 @@ final class ContentViewModel: ObservableObject {
 
     /// Request a disconnect (user-initiated).
     func disconnect() {
+        userRequestedStop = true
         session?.stop()
     }
 
@@ -99,7 +113,13 @@ final class ContentViewModel: ObservableObject {
                 self?.backToForm()
             }
         case .failed:
-            errorMessage = "Connection failed. Check the hostname and credentials."
+            // A user-initiated cancel is not a failure — go back to the form silently.
+            if userRequestedStop {
+                userRequestedStop = false
+                errorMessage = nil
+            } else {
+                errorMessage = "Connection failed. Check the hostname and credentials."
+            }
             isConnected = false
             phase = .idle
             // Destroy the session to avoid orphan threads.
