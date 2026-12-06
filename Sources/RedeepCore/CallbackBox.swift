@@ -1,0 +1,83 @@
+import Foundation
+import CoreGraphics
+import CFreeRDP
+
+/// Holds the Swift-side callbacks invoked by the C shim.
+/// The shim passes this box as the `void* ctx` argument to every callback.
+final class CallbackBox: @unchecked Sendable {
+    weak var session: RDPSession?
+}
+
+private func box(_ ctx: UnsafeMutableRawPointer?) -> CallbackBox? {
+    guard let ctx else { return nil }
+    return Unmanaged<CallbackBox>.fromOpaque(ctx).takeUnretainedValue()
+}
+
+func onDisplayUpdateTrampoline(_ ctx: UnsafeMutableRawPointer?, _ x: Int32, _ y: Int32, _ w: Int32, _ h: Int32) {
+    guard let box = box(ctx) else { return }
+    let rect = CGRect(x: Int(x), y: Int(y), width: Int(w), height: Int(h))
+    DispatchQueue.main.async { box.session?.onFrameUpdated?(rect) }
+}
+
+func onDesktopResizeTrampoline(_ ctx: UnsafeMutableRawPointer?, _ width: UInt32, _ height: UInt32) {
+    guard let box = box(ctx) else { return }
+    DispatchQueue.main.async { box.session?.onDesktopResized?(width, height) }
+}
+
+func onPointerSetTrampoline(_ ctx: UnsafeMutableRawPointer?, _ rgba: UnsafePointer<UInt8>?, _ width: UInt32, _ height: UInt32, _ hotspotX: Int32, _ hotspotY: Int32) {
+    guard let box = box(ctx) else { return }
+    let size = Int(width) * Int(height) * 4
+    let data: Data?
+    if let rgba, size > 0 {
+        data = Data(bytes: rgba, count: size)
+    } else {
+        data = nil
+    }
+    DispatchQueue.main.async { box.session?.onRemoteCursorSet?(data ?? Data(), Int32(width), Int32(height), hotspotX, hotspotY) }
+}
+
+func onPointerNullTrampoline(_ ctx: UnsafeMutableRawPointer?) {
+    guard let box = box(ctx) else { return }
+    DispatchQueue.main.async { box.session?.onRemoteCursorNull?() }
+}
+
+func onPointerDefaultTrampoline(_ ctx: UnsafeMutableRawPointer?) {
+    guard let box = box(ctx) else { return }
+    DispatchQueue.main.async { box.session?.onRemoteCursorDefault?() }
+}
+
+func onPointerPositionTrampoline(_ ctx: UnsafeMutableRawPointer?, _ x: UInt32, _ y: UInt32) {
+    guard let box = box(ctx) else { return }
+    DispatchQueue.main.async { box.session?.onRemoteCursorPosition?(x, y) }
+}
+
+func onAuthRequestTrampoline(_ ctx: UnsafeMutableRawPointer?) -> Bool {
+    guard let _ = box(ctx) else { return false }
+    // No interactive prompting in v1 — the caller's credentials are used.
+    return true
+}
+
+func onCertificateVerifyTrampoline(_ ctx: UnsafeMutableRawPointer?, _ host: UnsafePointer<CChar>?, _ port: UInt16, _ subject: UnsafePointer<CChar>?, _ issuer: UnsafePointer<CChar>?, _ fingerprint: UnsafePointer<CChar>?, _ flags: UInt32) -> UInt32 {
+    guard let _ = box(ctx) else { return 0 }
+    // No interactive prompting in v1 — accept (the caller's
+    // acceptAllCertificates flag governs whether this path is reached).
+    return 1
+}
+
+func onStateChangeTrampoline(_ ctx: UnsafeMutableRawPointer?, _ state: Int32) {
+    guard let box = box(ctx) else { return }
+    let mapped: RDPConnectionState
+    switch state {
+    case 0: mapped = .connecting
+    case 1: mapped = .authenticating
+    case 2: mapped = .connected
+    case 3: mapped = .disconnected
+    default: mapped = .failed
+    }
+    DispatchQueue.main.async { box.session?.onStateChange?(mapped) }
+}
+
+func onLogonErrorTrampoline(_ ctx: UnsafeMutableRawPointer?, _ data: UInt32, _ type: UInt32) {
+    guard let box = box(ctx) else { return }
+    DispatchQueue.main.async { box.session?.onLogOnError?(data, type) }
+}

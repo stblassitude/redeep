@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:redeep}",
+            "name": "Debug Redeep",
+            "target": "Redeep",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug Redeep"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:redeep}",
+            "name": "Release Redeep",
+            "target": "Redeep",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release Redeep"
+        }
+    ]
+}

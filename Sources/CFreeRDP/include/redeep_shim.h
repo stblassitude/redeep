@@ -1,0 +1,156 @@
+/*
+ * Redeep — C shim around FreeRDP.
+ *
+ * This header is the single entry point between Swift and the statically
+ * linked FreeRDP libraries. All FreeRDP/WinPR types are hidden behind
+ * opaque handles and value-type structs.
+ */
+#ifndef REDEEP_SHIM_H
+#define REDEEP_SHIM_H
+
+#include <stdint.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct redeep_session redeep_session_t;
+
+/* ------------------------------------------------------------------ */
+/* Configuration                                                       */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+    const char* hostname;   /**< RDP server hostname (required) */
+    uint16_t    port;       /**< RDP server port (default 3389) */
+    const char* username;   /**< logon username (may be NULL) */
+    const char* password;   /**< logon password (may be NULL) */
+    const char* domain;     /**< logon domain (may be NULL) */
+    uint32_t    desktop_width;  /**< requested desktop width (default 1280) */
+    uint32_t    desktop_height; /**< requested desktop height (default 800) */
+    uint32_t    color_depth;    /**< 32, 24, 16 (default 32) */
+    bool        auto_logon;     /**< auto-logon when credentials are set */
+    bool        grab_mouse;     /**< grab mouse cursor during session */
+    bool        software_gdi;   /**< use software GDI rendering (default true) */
+    bool        accept_all_certificates; /**< accept any server certificate */
+    bool        fullscreen;     /**< fullscreen mode */
+} redeep_config_t;
+
+/* ------------------------------------------------------------------ */
+/* Callbacks                                                           */
+/* ------------------------------------------------------------------ */
+
+typedef enum {
+    REDEEP_STATE_CONNECTING  = 0,
+    REDEEP_STATE_AUTHENTICATING = 1,
+    REDEEP_STATE_CONNECTED   = 2,
+    REDEEP_STATE_DISCONNECTED = 3,
+    REDEEP_STATE_FAILED      = 4
+} redeep_connection_state_t;
+
+typedef struct {
+    /* Dirty-rect notification from the FreeRDP (graphics) thread.
+       Swift should mark the view needs-display. */
+    void (*on_display_update)(void* ctx, int32_t x, int32_t y, int32_t w, int32_t h);
+
+    /* Desktop resized — Swift should re-create its bitmap context/view. */
+    void (*on_desktop_resize)(void* ctx, uint32_t width, uint32_t height);
+
+    /* Remote cursor set / null / default / position. */
+    void (*on_pointer_set)(void* ctx, const uint8_t* rgba, uint32_t width, uint32_t height,
+                           int32_t hotspot_x, int32_t hotspot_y);
+    void (*on_pointer_null)(void* ctx);
+    void (*on_pointer_default)(void* ctx);
+    void (*on_pointer_position)(void* ctx, uint32_t x, uint32_t y);
+
+    /* Authentication — called when credentials are missing/rejected. */
+    bool (*on_auth_request)(void* ctx);
+
+    /* Certificate verification — called when the server presents an
+       unknown certificate. Return 1 to accept & store, 2 to accept for this
+       session only, 0 to deny. */
+    uint32_t (*on_certificate_verify)(void* ctx, const char* host, uint16_t port,
+                                      const char* subject, const char* issuer,
+                                      const char* fingerprint, uint32_t flags);
+
+    /* Connection state transitions. */
+    void (*on_state_change)(void* ctx, int32_t state);
+
+    /* Logon failure — called on authentication errors. */
+    void (*on_logon_error)(void* ctx, uint32_t data, uint32_t type);
+} redeep_callbacks_t;
+
+/* ------------------------------------------------------------------ */
+/* Lifecycle                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Create a session. Returns NULL on failure. The caller owns the session. */
+redeep_session_t* redeep_session_create(const redeep_config_t* config);
+
+/** Free a session. Safe to call with NULL. */
+void redeep_session_free(redeep_session_t* session);
+
+/** Set the Swift callbacks. ctx is passed back to every callback. */
+void redeep_session_set_callbacks(redeep_session_t* session,
+                                  const redeep_callbacks_t* callbacks, void* ctx);
+
+/**
+ * Start the connection loop on the CALLING thread.
+ * Blocks until disconnect/error. Returns 0 on clean disconnect, non-zero on failure.
+ * Must be called from a background thread (Swift owns thread lifecycle).
+ */
+int redeep_session_start(redeep_session_t* session);
+
+/** Request a disconnect. Safe to call from any thread. */
+void redeep_session_stop(redeep_session_t* session);
+
+/* ------------------------------------------------------------------ */
+/* Input                                                               */
+/* ------------------------------------------------------------------ */
+
+void redeep_session_send_mouse_event(redeep_session_t* session, uint16_t flags,
+                                     uint16_t x, uint16_t y);
+
+/**
+ * Send a keyboard event for the given macOS virtual key code.
+ * flags is KBD_FLAGS_DOWN (0x4000) or KBD_FLAGS_RELEASE (0x8000).
+ * The shim maps the macOS key code to an RDP scancode internally.
+ */
+void redeep_session_send_keyboard_event(redeep_session_t* session, uint16_t flags,
+                                        uint16_t mac_keycode);
+
+/** Send a modifier key press/release (RDP scancode, e.g. RDP_SCANCODE_LSHIFT). */
+void redeep_session_send_modifier_event(redeep_session_t* session, uint8_t scancode, bool down);
+
+/** Release all modifier keys (called when the session ends / view loses focus). */
+void redeep_session_release_keys(redeep_session_t* session);
+
+/* ------------------------------------------------------------------ */
+/* Framebuffer                                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Fills output pointers with the current framebuffer. Returns false if the
+ * session is not connected (or the buffer is unavailable).
+ * The returned pointer is owned by the session; do NOT free it.
+ */
+bool redeep_session_get_framebuffer(redeep_session_t* session, const uint8_t** buffer,
+                                    uint32_t* stride, uint32_t* width, uint32_t* height,
+                                    uint32_t* bytes_per_pixel);
+
+/** Read the dirty rect from the last EndPaint call. */
+bool redeep_session_get_dirty_rect(redeep_session_t* session, int32_t* x, int32_t* y,
+                                   uint32_t* w, uint32_t* h);
+
+/* ------------------------------------------------------------------ */
+/* Desktop resize                                                      */
+/* ------------------------------------------------------------------ */
+
+bool redeep_session_resize(redeep_session_t* session, uint32_t width, uint32_t height);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* REDEEP_SHIM_H */

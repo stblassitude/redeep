@@ -1,0 +1,122 @@
+# Redeep
+
+A native macOS RDP client written in Swift, built on top of
+[FreeRDP](https://github.com/FreeRDP/FreeRDP) (the open-source RDP implementation).
+
+Redeep is a proof-of-concept, locally-built client: it connects to a remote
+Windows (or other RDP) desktop over the network, renders the session into an
+`NSView`, and forwards mouse and keyboard input back to the server.
+
+## Features
+
+- Swift / SwiftUI app (macOS 14+)
+- Software GDI rendering with the rdpgfx graphics pipeline
+- Mouse: move, left/right/middle button, scroll wheel (vertical + horizontal)
+- Keyboard: full scancode mapping (macOS key codes → RDP scancodes), modifier tracking
+- Remote cursor rendering
+- Desktop resize handling
+- Certificate acceptance toggle (accept any server certificate, or reject)
+- Auto-logon with stored credentials
+
+## Known limitations (v1)
+
+- **No interactive auth prompt.** Credentials are taken from the connection form.
+  If the server rejects them, the connection fails.
+- **No clipboard redirection UI** (the cliprdr channel is linked but not wired to the pasteboard).
+- **No multi-monitor / display-control layouts.** Single fullscreen-ish view.
+- **No fullscreen/window lifecycle management** (the window is a normal SwiftUI window).
+- Keyboard shortcuts are not forwarded (e.g. Ctrl+Alt+Del is not implemented).
+- The connection runs on a single background thread; there is no reconnect/retry UI.
+
+## Requirements
+
+- macOS 27+ on Apple Silicon (the vendored homebrew dependencies — OpenSSL,
+  jansson, uriparser — are built against the current SDK)
+- Xcode command line tools (or full Xcode)
+- CMake ≥ 3.13 (via Homebrew)
+- pkg-config and OpenSSL, jansson, uriparser (via Homebrew)
+  ```sh
+  brew install openssl@4 jansson uriparser
+  ```
+
+## Build
+
+```sh
+# 1. Build FreeRDP (static) into vendor/ — takes a few minutes the first time
+scripts/build-freerdp.sh
+
+# 2. Build the Swift package
+swift build
+
+# 3. Run
+swift run
+```
+
+The vendored FreeRDP artifacts (`vendor/`) are **gitignored** — they are built
+by `scripts/build-freerdp.sh`. The script clones FreeRDP, configures it with a
+minimal channel set (rdpgfx, disp, cliprdr, drdynvc), and copies the static
+libraries and headers into `vendor/`. The dynamic dependencies (OpenSSL,
+jansson, uriparser) are vendored as dylibs and bundled into the app.
+
+## Package a distributable app
+
+```sh
+scripts/package-app.sh
+open Redeep.app
+```
+
+This builds a release binary, assembles `Redeep.app` (executable + vendored
+dylibs in `Contents/Frameworks/` + Info.plist), fixes the rpath, and ad-hoc
+codesigns the bundle.
+
+## Architecture
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  SwiftUI app (Redeep)                                     │
+│  ContentView → ConnectionView / SessionView               │
+└──────────────┬───────────────────────────────────────────┘
+               │
+┌──────────────▼───────────────────────────────────────────┐
+│  RedeepCore (Swift)                                      │
+│  RDPSession ── owns lifecycle, callbacks, worker thread   │
+│  RDPView    ── NSView: rendering + input forwarding       │
+│  CallbackBox ── C function-pointer trampolines            │
+└──────────────┬───────────────────────────────────────────┘
+               │  C ABI (redeep_shim.h)
+┌──────────────▼───────────────────────────────────────────┐
+│  CFreeRDP (C shim)                                       │
+│  redeep_shim.c — FreeRDP client context, run loop         │
+└──────────────┬───────────────────────────────────────────┘
+               │  static libs
+┌──────────────▼───────────────────────────────────────────┐
+│  FreeRDP 3.34 + WinPR (static, minimal channels)         │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Threading model
+
+- The SwiftUI main thread owns the window and the `RDPView`.
+- The RDP connection loop runs on a background thread (`redeep-rdp-worker`).
+- Callbacks from FreeRDP (dirty rect, cursor, resize) are delivered on that
+  thread; the shim forwards them to the main thread via `DispatchQueue.main.async`.
+
+### Rendering
+
+The FreeRDP primary buffer is a `XRGB32` framebuffer. The `RDPView` wraps it in a
+`CGBitmapContext` and draws it (aspect-fit) in `draw(_:)`. On desktop resize,
+the context is recreated.
+
+## Testing
+
+```sh
+swift test
+```
+
+The tests exercise the config model and session lifecycle (creation/destruction
+with an unroutable hostname — no live server required).
+
+## License
+
+Redeep is released under the Apache License 2.0 (same as FreeRDP). FreeRDP and
+WinPR are © their respective authors; see `vendor/` for their license texts.

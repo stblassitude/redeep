@@ -1,0 +1,887 @@
+/*
+ * Redeep — C shim around FreeRDP.
+ *
+ * Implements the RDP session lifecycle (connect, run, disconnect) and the
+ * callbacks FreeRDP invokes. Rendering and UI are owned by Swift.
+ */
+
+#include "redeep_shim.h"
+
+#include <string.h>
+#include <stdlib.h>
+#include <signal.h>
+
+#include <freerdp/client.h>
+#include <freerdp/client/cmdline.h>
+#include <freerdp/client/disp.h>
+#include <freerdp/freerdp.h>
+#include <freerdp/event.h>
+#include <freerdp/gdi/gdi.h>
+#include <freerdp/gdi/gfx.h>
+#include <freerdp/graphics.h>
+#include <freerdp/input.h>
+#include <freerdp/codec/color.h>
+#include <freerdp/client/channels.h>
+#include <freerdp/channels/channels.h>
+
+#include <winpr/crt.h>
+#include <winpr/synch.h>
+#include <winpr/platform.h>
+#include <winpr/input.h>
+#include <winpr/assert.h>
+
+#define TAG FREERDP_TAG("Redeep")
+
+/* --------------------------------------------------------------------------- */
+/* Session                                                                      */
+/* --------------------------------------------------------------------------- */
+
+struct redeep_session
+{
+    rdpClientContext context;   /**< must be the first member */
+    freerdp*         instance;
+
+    redeep_config_t  config;
+    redeep_callbacks_t callbacks;
+    void*            callback_ctx;
+
+    HANDLE stop_event;
+
+    /* deep-copied strings used for auth */
+    char* username_copy;
+    char* password_copy;
+    char* domain_copy;
+
+    /* framebuffer bookkeeping (written by EndPaint, read by Swift) */
+    volatile int32_t  dirty_x;
+    volatile int32_t  dirty_y;
+    volatile uint32_t dirty_w;
+    volatile uint32_t dirty_h;
+    volatile BOOL     has_dirty_rect;
+
+    /* Pending resize (set by the FreeRDP thread, consumed by the main thread) */
+    volatile uint32_t pending_resize_width;
+    volatile uint32_t pending_resize_height;
+    volatile BOOL     has_pending_resize;
+};
+
+static redeep_session_t* REDEEP_FROM_INSTANCE(freerdp* instance)
+{
+    return (redeep_session_t*)instance->context;
+}
+
+static redeep_session_t* REDEEP_FROM_CONTEXT(rdpContext* context)
+{
+    return (redeep_session_t*)context;
+}
+
+/* --------------------------------------------------------------------------- */
+/* Small helpers                                                                */
+/* --------------------------------------------------------------------------- */
+
+static char* dup_str(const char* s)
+{
+    if (!s)
+        return nullptr;
+    size_t len = strlen(s) + 1;
+    char* out = (char*)malloc(len);
+    if (out)
+        memcpy(out, s, len);
+    return out;
+}
+
+static void notify_state(redeep_session_t* session, int32_t state)
+{
+    if (session && session->callbacks.on_state_change && session->callback_ctx)
+        session->callbacks.on_state_change(session->callback_ctx, state);
+}
+
+static void notify_logon_error(redeep_session_t* session, uint32_t data, uint32_t type)
+{
+    if (session && session->callbacks.on_logon_error && session->callback_ctx)
+        session->callbacks.on_logon_error(session->callback_ctx, data, type);
+}
+
+/* --------------------------------------------------------------------------- */
+/* Pointer (remote cursor)                                                      */
+/* --------------------------------------------------------------------------- */
+
+typedef struct
+{
+    rdpPointer pointer;
+} redeepPointer;
+
+static BOOL redeep_pointer_new(rdpContext* context, rdpPointer* pointer)
+{
+    if (!context || !pointer || !context->gdi)
+        return FALSE;
+
+    const size_t size = 4 * pointer->width * pointer->height; /* BGRA32 */
+    BYTE* data = winpr_aligned_malloc(size, 16);
+    if (!data)
+        return FALSE;
+
+    if (!freerdp_image_copy_from_pointer_data(
+            data, PIXEL_FORMAT_RGBA32, 0, 0, 0, pointer->width, pointer->height,
+            pointer->xorMaskData, pointer->lengthXorMask, pointer->andMaskData,
+            pointer->lengthAndMask, pointer->xorBpp, &context->gdi->palette))
+    {
+        winpr_aligned_free(data);
+        return FALSE;
+    }
+
+    redeep_session_t* session = REDEEP_FROM_CONTEXT(context);
+    if (session && session->callbacks.on_pointer_set && session->callback_ctx)
+        session->callbacks.on_pointer_set(session->callback_ctx, data,
+                                           pointer->width, pointer->height,
+                                           (int32_t)pointer->xPos, (int32_t)pointer->yPos);
+
+    winpr_aligned_free(data);
+    return TRUE;
+}
+
+static void redeep_pointer_free(rdpContext* context, rdpPointer* pointer)
+{
+    (void)context;
+    (void)pointer;
+}
+
+static BOOL redeep_pointer_set(rdpContext* context, rdpPointer* pointer)
+{
+    (void)context;
+    (void)pointer;
+    return TRUE;
+}
+
+static BOOL redeep_pointer_set_null(rdpContext* context)
+{
+    redeep_session_t* session = REDEEP_FROM_CONTEXT(context);
+    if (session && session->callbacks.on_pointer_null && session->callback_ctx)
+        session->callbacks.on_pointer_null(session->callback_ctx);
+    return TRUE;
+}
+
+static BOOL redeep_pointer_set_default(rdpContext* context)
+{
+    redeep_session_t* session = REDEEP_FROM_CONTEXT(context);
+    if (session && session->callbacks.on_pointer_default && session->callback_ctx)
+        session->callbacks.on_pointer_default(session->callback_ctx);
+    return TRUE;
+}
+
+static BOOL redeep_pointer_set_position(rdpContext* context, UINT32 x, UINT32 y)
+{
+    redeep_session_t* session = REDEEP_FROM_CONTEXT(context);
+    if (!session)
+        return FALSE;
+
+    if (!freerdp_settings_get_bool(context->settings, FreeRDP_GrabMouse))
+        return TRUE;
+
+    if (session->callbacks.on_pointer_position && session->callback_ctx)
+        session->callbacks.on_pointer_position(session->callback_ctx, x, y);
+    return TRUE;
+}
+
+static BOOL redeep_register_pointer(rdpGraphics* graphics)
+{
+    rdpPointer pointer = WINPR_C_ARRAY_INIT;
+
+    if (!graphics)
+        return FALSE;
+
+    pointer.size = sizeof(redeepPointer);
+    pointer.New = redeep_pointer_new;
+    pointer.Free = redeep_pointer_free;
+    pointer.Set = redeep_pointer_set;
+    pointer.SetNull = redeep_pointer_set_null;
+    pointer.SetDefault = redeep_pointer_set_default;
+    pointer.SetPosition = redeep_pointer_set_position;
+    graphics_register_pointer(graphics, &pointer);
+    return TRUE;
+}
+
+
+/* --------------------------------------------------------------------------- */
+/* Display update callbacks                                                     */
+/* --------------------------------------------------------------------------- */
+
+static BOOL redeep_begin_paint(rdpContext* context)
+{
+    rdpGdi* gdi = context ? context->gdi : nullptr;
+    if (!gdi)
+        return FALSE;
+
+    if (gdi->primary && gdi->primary->hdc && gdi->primary->hdc->hwnd && gdi->primary->hdc->hwnd->invalid)
+        gdi->primary->hdc->hwnd->invalid->null = TRUE;
+    return TRUE;
+}
+
+static BOOL redeep_end_paint(rdpContext* context)
+{
+    if (!context || !context->gdi)
+        return FALSE;
+
+    rdpGdi* gdi = context->gdi;
+    redeep_session_t* session = REDEEP_FROM_CONTEXT(context);
+
+    HGDI_DC hdc = gdi->primary ? gdi->primary->hdc : nullptr;
+    if (!hdc || !hdc->hwnd)
+        return TRUE;
+
+    HGDI_WND hwnd = hdc->hwnd;
+    if (hwnd->invalid->null)
+        return TRUE;
+
+    HGDI_RGN invalid = hwnd->invalid;
+
+    session->dirty_x = invalid->x;
+    session->dirty_y = invalid->y;
+    session->dirty_w = invalid->w;
+    session->dirty_h = invalid->h;
+    session->has_dirty_rect = TRUE;
+
+    if (session->callbacks.on_display_update && session->callback_ctx)
+        session->callbacks.on_display_update(session->callback_ctx,
+                                              invalid->x, invalid->y,
+                                              invalid->w, invalid->h);
+
+    hwnd->ninvalid = 0;
+    return TRUE;
+}
+
+static BOOL redeep_desktop_resize(rdpContext* context)
+{
+    if (!context)
+        return FALSE;
+
+    redeep_session_t* session = REDEEP_FROM_CONTEXT(context);
+    rdpSettings* settings = context->settings;
+
+    if (!session || !settings)
+        return TRUE;
+
+    UINT32 width = freerdp_settings_get_uint32(settings, FreeRDP_DesktopWidth);
+    UINT32 height = freerdp_settings_get_uint32(settings, FreeRDP_DesktopHeight);
+
+    /* Defer gdi_resize to the main thread: the Swift side must release the
+       old bitmap context (which points into the framebuffer) BEFORE the
+       framebuffer is reallocated. */
+    session->pending_resize_width = width;
+    session->pending_resize_height = height;
+    session->has_pending_resize = TRUE;
+
+    if (session->callbacks.on_desktop_resize && session->callback_ctx)
+        session->callbacks.on_desktop_resize(session->callback_ctx, width, height);
+
+    return TRUE;
+}
+
+/* --------------------------------------------------------------------------- */
+/* Channel handlers                                                             */
+/* --------------------------------------------------------------------------- */
+
+static void redeep_on_channel_connected(void* context, const ChannelConnectedEventArgs* e)
+{
+    if (!e)
+        return;
+
+    /* Default: init the graphics pipeline and handle any client-common
+       channel logic (e.g. rdpgfx). */
+    freerdp_client_OnChannelConnectedEventHandler(context, e);
+}
+
+static void redeep_on_channel_disconnected(void* context, const ChannelDisconnectedEventArgs* e)
+{
+    if (!e)
+        return;
+    freerdp_client_OnChannelDisconnectedEventHandler(context, e);
+}
+
+
+/* --------------------------------------------------------------------------- */
+/* Authentication / certificate / retry                                         */
+/* --------------------------------------------------------------------------- */
+
+static BOOL redeep_authenticate_ex(freerdp* instance, char** username, char** password,
+                                    char** domain, rdp_auth_reason reason)
+{
+    (void)reason;
+
+    if (!instance || !instance->context || !username || !password || !domain)
+        return FALSE;
+
+    redeep_session_t* session = REDEEP_FROM_INSTANCE(instance);
+    if (!session)
+        return FALSE;
+
+    if (session->callbacks.on_auth_request && session->callback_ctx)
+    {
+        if (!session->callbacks.on_auth_request(session->callback_ctx))
+            return FALSE;
+    }
+
+    free(*username);
+    free(*password);
+    free(*domain);
+
+    *username = dup_str(session->username_copy);
+    *password = dup_str(session->password_copy);
+    *domain = dup_str(session->domain_copy);
+
+    if (!*username || !*password)
+    {
+        free(*username);
+        free(*password);
+        free(*domain);
+        *username = nullptr;
+        *password = nullptr;
+        *domain = nullptr;
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static DWORD redeep_verify_certificate_ex(freerdp* instance, const char* host, UINT16 port,
+                                          const char* common_name, const char* subject,
+                                          const char* issuer, const char* fingerprint,
+                                          DWORD flags)
+{
+    (void)common_name;
+
+    if (!instance)
+        return 0;
+
+    redeep_session_t* session = REDEEP_FROM_INSTANCE(instance);
+    if (!session)
+        return 0;
+
+    if (session->config.accept_all_certificates)
+        return 1;
+
+    if (session->callbacks.on_certificate_verify && session->callback_ctx)
+    {
+        return session->callbacks.on_certificate_verify(
+            session->callback_ctx, host, port, subject, issuer, fingerprint, flags);
+    }
+
+    return 0;
+}
+
+static DWORD redeep_verify_changed_certificate_ex(freerdp* instance, const char* host,
+                                                  UINT16 port, const char* common_name,
+                                                  const char* subject, const char* issuer,
+                                                  const char* fingerprint,
+                                                  const char* old_subject, const char* old_issuer,
+                                                  const char* old_fingerprint, DWORD flags)
+{
+    (void)old_subject; (void)old_issuer; (void)old_fingerprint; (void)common_name;
+    return redeep_verify_certificate_ex(instance, host, port, common_name, subject, issuer,
+                                        fingerprint, flags);
+}
+
+static SSIZE_T redeep_retry_dialog(freerdp* instance, const char* what, size_t current,
+                                   void* userarg)
+{
+    (void)instance; (void)what; (void)current; (void)userarg;
+    return -1;
+}
+
+static int redeep_logon_error_info(freerdp* instance, UINT32 data, UINT32 type)
+{
+    redeep_session_t* session = REDEEP_FROM_INSTANCE(instance);
+    if (session)
+        notify_logon_error(session, data, type);
+    return 0;
+}
+
+
+/* --------------------------------------------------------------------------- */
+/* Pre / Post connect                                                           */
+/* --------------------------------------------------------------------------- */
+
+static BOOL redeep_pre_connect(freerdp* instance)
+{
+    if (!instance || !instance->context)
+        return FALSE;
+
+    rdpSettings* settings = instance->context->settings;
+    rdpUpdate* update = instance->context->update;
+
+    if (!settings || !update)
+        return FALSE;
+
+    update->BeginPaint = redeep_begin_paint;
+    update->EndPaint = redeep_end_paint;
+    update->DesktopResize = redeep_desktop_resize;
+
+    if (!freerdp_settings_get_string(settings, FreeRDP_ServerHostname))
+        return FALSE;
+
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_OsMajorType, OSMAJORTYPE_MACINTOSH))
+        return FALSE;
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_OsMinorType, OSMINORTYPE_MACINTOSH))
+        return FALSE;
+
+    if (PubSub_SubscribeChannelConnected(instance->context->pubSub,
+                                        redeep_on_channel_connected) != CHANNEL_RC_OK)
+    {
+        WLog_ERR(TAG, "Could not subscribe to ChannelConnected event");
+        return FALSE;
+    }
+    if (PubSub_SubscribeChannelDisconnected(instance->context->pubSub,
+                                            redeep_on_channel_disconnected) != CHANNEL_RC_OK)
+    {
+        WLog_ERR(TAG, "Could not subscribe to ChannelDisconnected event");
+        return FALSE;
+    }
+
+    if (!freerdp_client_load_addins(instance->context->channels, settings))
+    {
+        WLog_ERR(TAG, "Failed to load addins");
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static BOOL redeep_post_connect(freerdp* instance)
+{
+    if (!instance || !instance->context)
+        return FALSE;
+
+    if (!gdi_init(instance, PIXEL_FORMAT_XRGB32))
+        return FALSE;
+
+    if (!redeep_register_pointer(instance->context->graphics))
+        return FALSE;
+
+    return TRUE;
+}
+
+static void redeep_post_disconnect(freerdp* instance)
+{
+    if (!instance || !instance->context)
+        return;
+
+    PubSub_UnsubscribeChannelConnected(instance->context->pubSub,
+                                       redeep_on_channel_connected);
+    PubSub_UnsubscribeChannelDisconnected(instance->context->pubSub,
+                                          redeep_on_channel_disconnected);
+
+    gdi_free(instance);
+}
+
+/* --------------------------------------------------------------------------- */
+/* Client entry points                                                          */
+/* --------------------------------------------------------------------------- */
+
+static BOOL redeep_client_new(freerdp* instance, rdpContext* context)
+{
+    (void)context;
+
+    if (!instance)
+        return FALSE;
+
+    redeep_session_t* session = REDEEP_FROM_INSTANCE(instance);
+    if (!session)
+        return FALSE;
+
+    session->instance = instance;
+
+    instance->PreConnect = redeep_pre_connect;
+    instance->PostConnect = redeep_post_connect;
+    instance->PostDisconnect = redeep_post_disconnect;
+    instance->AuthenticateEx = redeep_authenticate_ex;
+    instance->VerifyCertificateEx = redeep_verify_certificate_ex;
+    instance->VerifyChangedCertificateEx = redeep_verify_changed_certificate_ex;
+    instance->RetryDialog = redeep_retry_dialog;
+    instance->LogonErrorInfo = redeep_logon_error_info;
+
+    return TRUE;
+}
+
+static void redeep_client_free(freerdp* instance, rdpContext* context)
+{
+    (void)context;
+
+    if (!instance)
+        return;
+
+    redeep_session_t* session = REDEEP_FROM_INSTANCE(instance);
+    if (!session)
+        return;
+
+    if (session->stop_event)
+    {
+        (void)CloseHandle(session->stop_event);
+        session->stop_event = nullptr;
+    }
+}
+
+static int redeep_rdp_client_entry(RDP_CLIENT_ENTRY_POINTS* pEntryPoints)
+{
+    WINPR_ASSERT(pEntryPoints);
+
+    memset(pEntryPoints, 0, sizeof(RDP_CLIENT_ENTRY_POINTS));
+    pEntryPoints->Version = RDP_CLIENT_INTERFACE_VERSION;
+    pEntryPoints->Size = sizeof(RDP_CLIENT_ENTRY_POINTS_V1);
+    pEntryPoints->GlobalInit = nullptr;
+    pEntryPoints->GlobalUninit = nullptr;
+    pEntryPoints->ContextSize = sizeof(redeep_session_t);
+    pEntryPoints->ClientNew = redeep_client_new;
+    pEntryPoints->ClientFree = redeep_client_free;
+    pEntryPoints->ClientStart = nullptr;
+    pEntryPoints->ClientStop = nullptr;
+    return 0;
+}
+
+
+/* --------------------------------------------------------------------------- */
+/* Session lifecycle                                                            */
+/* --------------------------------------------------------------------------- */
+
+redeep_session_t* redeep_session_create(const redeep_config_t* config)
+{
+    if (!config || !config->hostname || strlen(config->hostname) == 0)
+        return nullptr;
+
+    signal(SIGPIPE, SIG_IGN);
+
+    RDP_CLIENT_ENTRY_POINTS entryPoints = WINPR_C_ARRAY_INIT;
+    if (redeep_rdp_client_entry(&entryPoints) != 0)
+        return nullptr;
+
+    rdpContext* context = freerdp_client_context_new(&entryPoints);
+    if (!context)
+        return nullptr;
+
+    redeep_session_t* session = (redeep_session_t*)context;
+    session->config = *config;
+    session->username_copy = dup_str(config->username);
+    session->password_copy = dup_str(config->password);
+    session->domain_copy = dup_str(config->domain);
+
+    session->stop_event = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!session->stop_event)
+    {
+        freerdp_client_context_free(context);
+        return nullptr;
+    }
+
+    freerdp* instance = context->instance;
+    if (!instance)
+    {
+        freerdp_client_context_free(context);
+        return nullptr;
+    }
+    session->instance = instance;
+
+    rdpSettings* settings = context->settings;
+    if (!settings)
+    {
+        freerdp_client_context_free(context);
+        return nullptr;
+    }
+
+    uint16_t port = config->port ? config->port : 3389;
+    uint32_t width = config->desktop_width >= 64 ? config->desktop_width : 1280;
+    uint32_t height = config->desktop_height >= 64 ? config->desktop_height : 800;
+    uint32_t depth = config->color_depth ? config->color_depth : 32;
+
+    if (!freerdp_settings_set_string(settings, FreeRDP_ServerHostname, config->hostname))
+        goto fail;
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_ServerPort, port))
+        goto fail;
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_DesktopWidth, width))
+        goto fail;
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_DesktopHeight, height))
+        goto fail;
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_ColorDepth, depth))
+        goto fail;
+
+    if (config->username && strlen(config->username) > 0)
+        if (!freerdp_settings_set_string(settings, FreeRDP_Username, config->username))
+            goto fail;
+    if (config->password && strlen(config->password) > 0)
+        if (!freerdp_settings_set_string(settings, FreeRDP_Password, config->password))
+            goto fail;
+    if (config->domain && strlen(config->domain) > 0)
+        if (!freerdp_settings_set_string(settings, FreeRDP_Domain, config->domain))
+            goto fail;
+
+    bool hasCredentials = (config->username && strlen(config->username) > 0 &&
+                           config->password && strlen(config->password) > 0);
+    if (!freerdp_settings_set_bool(settings, FreeRDP_AutoLogonEnabled,
+                                   config->auto_logon && hasCredentials))
+        goto fail;
+
+    if (!freerdp_settings_set_bool(settings, FreeRDP_GrabMouse, config->grab_mouse))
+        goto fail;
+
+    if (!freerdp_settings_set_bool(settings, FreeRDP_SoftwareGdi, config->software_gdi))
+        goto fail;
+
+    if (!freerdp_settings_set_bool(settings, FreeRDP_SupportGraphicsPipeline, TRUE))
+        goto fail;
+
+    if (!freerdp_settings_set_bool(settings, FreeRDP_SupportDisplayControl, TRUE))
+        goto fail;
+
+    if (config->fullscreen)
+    {
+        if (!freerdp_settings_set_bool(settings, FreeRDP_Fullscreen, TRUE))
+            goto fail;
+    }
+
+    /* The heartbeat/network-auto-detect/multitransport features require the
+       rdpdr channel (disabled in our minimal build). Disable them so the
+       addin loader doesn't try to load rdpdr. */
+    if (!freerdp_settings_set_bool(settings, FreeRDP_SupportHeartbeatPdu, FALSE))
+        goto fail;
+    if (!freerdp_settings_set_bool(settings, FreeRDP_NetworkAutoDetect, FALSE))
+        goto fail;
+    if (!freerdp_settings_set_bool(settings, FreeRDP_SupportMultitransport, FALSE))
+        goto fail;
+
+    return session;
+
+fail:
+    {
+        char* username = session->username_copy;
+        char* password = session->password_copy;
+        char* domain = session->domain_copy;
+        freerdp_client_context_free(context);
+        free(username);
+        free(password);
+        free(domain);
+    }
+    return nullptr;
+}
+
+void redeep_session_free(redeep_session_t* session)
+{
+    if (!session)
+        return;
+
+    /* Steal the copies before the context is freed — after
+       freerdp_client_context_free() the session memory is invalid. */
+    char* username = session->username_copy;
+    char* password = session->password_copy;
+    char* domain = session->domain_copy;
+
+    freerdp_client_context_free(&session->context.context);
+
+    free(username);
+    free(password);
+    free(domain);
+}
+
+void redeep_session_set_callbacks(redeep_session_t* session,
+                                  const redeep_callbacks_t* callbacks, void* ctx)
+{
+    if (!session)
+        return;
+
+    memset(&session->callbacks, 0, sizeof(session->callbacks));
+    if (callbacks)
+        session->callbacks = *callbacks;
+    session->callback_ctx = ctx;
+}
+
+
+/* --------------------------------------------------------------------------- */
+/* Run loop                                                                     */
+/* --------------------------------------------------------------------------- */
+
+int redeep_session_start(redeep_session_t* session)
+{
+    if (!session)
+        return -1;
+
+    freerdp* instance = session->instance;
+    if (!instance)
+        return -1;
+
+    notify_state(session, REDEEP_STATE_CONNECTING);
+
+    if (!freerdp_connect(instance))
+    {
+        notify_state(session, REDEEP_STATE_FAILED);
+        return -1;
+    }
+
+    notify_state(session, REDEEP_STATE_CONNECTED);
+
+    HANDLE events[16] = WINPR_C_ARRAY_INIT;
+
+    while (!freerdp_shall_disconnect_context(instance->context))
+    {
+        DWORD nCount = freerdp_get_event_handles(instance->context, events, 16);
+        if (nCount == 0)
+            break;
+
+        events[nCount++] = session->stop_event;
+
+        DWORD status = WaitForMultipleObjects(nCount, events, FALSE, INFINITE);
+
+        if (status == WAIT_FAILED)
+            break;
+
+        if (status == WAIT_OBJECT_0 + nCount - 1)
+            break; /* stop requested */
+
+        if (!freerdp_check_event_handles(instance->context))
+            break;
+    }
+
+    notify_state(session, REDEEP_STATE_DISCONNECTED);
+
+    (void)freerdp_disconnect(instance);
+    return 0;
+}
+
+void redeep_session_stop(redeep_session_t* session)
+{
+    if (!session)
+        return;
+
+    if (session->stop_event)
+        (void)SetEvent(session->stop_event);
+}
+
+/* --------------------------------------------------------------------------- */
+/* Input                                                                        */
+/* --------------------------------------------------------------------------- */
+
+void redeep_session_send_mouse_event(redeep_session_t* session, uint16_t flags,
+                                     uint16_t x, uint16_t y)
+{
+    if (!session || !session->instance || !session->instance->context)
+        return;
+
+    rdpInput* input = session->instance->context->input;
+    if (!input)
+        return;
+
+    (void)freerdp_input_send_mouse_event(input, flags, x, y);
+}
+
+void redeep_session_send_keyboard_event(redeep_session_t* session, uint16_t flags,
+                                        uint16_t mac_keycode)
+{
+    if (!session || !session->instance || !session->instance->context)
+        return;
+
+    rdpInput* input = session->instance->context->input;
+    if (!input)
+        return;
+
+    /* Map macOS key code → virtual key code → RDP scancode. */
+    DWORD vkcode = GetVirtualKeyCodeFromKeycode((DWORD)mac_keycode, WINPR_KEYCODE_TYPE_APPLE);
+    DWORD scancode = GetVirtualScanCodeFromVirtualKeyCode(vkcode, WINPR_KBD_TYPE_IBM_ENHANCED);
+
+    uint16_t keyFlags = flags;
+    if (scancode & KBDEXT)
+        keyFlags |= KBD_FLAGS_EXTENDED;
+
+    (void)freerdp_input_send_keyboard_event(input, keyFlags, (uint8_t)(scancode & 0xFF));
+}
+
+void redeep_session_send_modifier_event(redeep_session_t* session, uint8_t scancode, bool down)
+{
+    if (!session || !session->instance || !session->instance->context)
+        return;
+
+    rdpInput* input = session->instance->context->input;
+    if (!input)
+        return;
+
+    uint16_t keyFlags = down ? KBD_FLAGS_DOWN : KBD_FLAGS_RELEASE;
+    (void)freerdp_input_send_keyboard_event(input, keyFlags, scancode);
+}
+
+void redeep_session_release_keys(redeep_session_t* session)
+{
+    if (!session || !session->instance || !session->instance->context)
+        return;
+
+    rdpInput* input = session->instance->context->input;
+    if (!input)
+        return;
+
+    /* Release the modifiers the usual way. */
+    (void)freerdp_input_send_keyboard_event(input, KBD_FLAGS_RELEASE, RDP_SCANCODE_LSHIFT);
+    (void)freerdp_input_send_keyboard_event(input, KBD_FLAGS_RELEASE, RDP_SCANCODE_LCONTROL);
+    (void)freerdp_input_send_keyboard_event(input, KBD_FLAGS_RELEASE, RDP_SCANCODE_LMENU);
+    (void)freerdp_input_send_keyboard_event(input, KBD_FLAGS_RELEASE, RDP_SCANCODE_LWIN);
+}
+
+/* --------------------------------------------------------------------------- */
+/* Framebuffer                                                                  */
+/* --------------------------------------------------------------------------- */
+
+bool redeep_session_get_framebuffer(redeep_session_t* session, const uint8_t** buffer,
+                                    uint32_t* stride, uint32_t* width, uint32_t* height,
+                                    uint32_t* bytes_per_pixel)
+{
+    if (!session || !session->instance || !session->instance->context)
+        return FALSE;
+
+    rdpGdi* gdi = session->instance->context->gdi;
+    if (!gdi || !gdi->primary_buffer)
+        return FALSE;
+
+    if (buffer)
+        *buffer = gdi->primary_buffer;
+    if (stride)
+        *stride = gdi->stride;
+    if (width)
+        *width = (uint32_t)gdi->width;
+    if (height)
+        *height = (uint32_t)gdi->height;
+    if (bytes_per_pixel)
+        *bytes_per_pixel = FreeRDPGetBytesPerPixel(gdi->dstFormat);
+
+    return TRUE;
+}
+
+bool redeep_session_get_dirty_rect(redeep_session_t* session, int32_t* x, int32_t* y,
+                                   uint32_t* w, uint32_t* h)
+{
+    if (!session || !session->has_dirty_rect)
+        return FALSE;
+
+    if (x) *x = session->dirty_x;
+    if (y) *y = session->dirty_y;
+    if (w) *w = session->dirty_w;
+    if (h) *h = session->dirty_h;
+
+    session->has_dirty_rect = FALSE;
+    return TRUE;
+}
+
+bool redeep_session_resize(redeep_session_t* session, uint32_t width, uint32_t height)
+{
+    if (!session || !session->instance || !session->instance->context)
+        return FALSE;
+
+    rdpSettings* settings = session->instance->context->settings;
+    rdpGdi* gdi = session->instance->context->gdi;
+    if (!settings || !gdi)
+        return FALSE;
+
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_DesktopWidth, width))
+        return FALSE;
+    if (!freerdp_settings_set_uint32(settings, FreeRDP_DesktopHeight, height))
+        return FALSE;
+
+    if (!gdi_resize(gdi, width, height))
+        return FALSE;
+
+    session->has_pending_resize = FALSE;
+
+    return TRUE;
+}
+

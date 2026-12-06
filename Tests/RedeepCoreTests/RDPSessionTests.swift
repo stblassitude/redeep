@@ -1,0 +1,66 @@
+import XCTest
+@testable import RedeepCore
+
+final class RDPConnectionConfigTests: XCTestCase {
+    func testDefaults() {
+        let config = RDPConnectionConfig(hostname: "example.local")
+        XCTAssertEqual(config.hostname, "example.local")
+        XCTAssertEqual(config.port, 3389)
+        XCTAssertEqual(config.desktopWidth, 1280)
+        XCTAssertEqual(config.desktopHeight, 800)
+        XCTAssertEqual(config.colorDepth, 32)
+        XCTAssertTrue(config.autoLogon)
+        XCTAssertTrue(config.grabMouse)
+        XCTAssertTrue(config.softwareGdi)
+        XCTAssertTrue(config.acceptAllCertificates)
+        XCTAssertFalse(config.fullscreen)
+    }
+
+    func testSafeForLoggingRedactsPassword() {
+        let config = RDPConnectionConfig(
+            hostname: "host",
+            password: "super-secret"
+        )
+        XCTAssertEqual(config.password, "super-secret")
+        XCTAssertEqual(config.safeForLogging.password, "")
+        XCTAssertEqual(config.safeForLogging.hostname, "host")
+    }
+
+    func testPortCanBeOverridden() {
+        let config = RDPConnectionConfig(hostname: "host", port: 3390)
+        XCTAssertEqual(config.port, 3390)
+    }
+}
+
+final class RDPSessionTests: XCTestCase {
+    func testSessionCreatesAndDestroys() throws {
+        let session = RDPSession()
+        let config = RDPConnectionConfig(
+            hostname: "192.0.2.1",
+            username: "user",
+            password: "password"
+        )
+
+        // Starting is non-blocking; the connection will fail asynchronously.
+        // We only verify that the session machinery works and destroys cleanly.
+        session.start(config: config)
+
+        // Give the worker thread a moment to get going.
+        Thread.sleep(forTimeInterval: 0.3)
+
+        session.destroy()
+    }
+
+    func testEmptyHostnameDoesNotCrash() {
+        let session = RDPSession()
+        // Empty hostname — creation should fail gracefully (onStateChange .failed).
+        var gotFailed = false
+        session.onStateChange = { state in
+            if state == .failed { gotFailed = true }
+        }
+        session.start(config: RDPConnectionConfig(hostname: ""))
+        Thread.sleep(forTimeInterval: 0.2)
+        session.destroy()
+        XCTAssertTrue(gotFailed)
+    }
+}

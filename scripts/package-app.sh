@@ -1,0 +1,57 @@
+#!/bin/bash
+# Package Redeep into a distributable .app bundle.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+APP_NAME="Redeep"
+APP_BUNDLE="$REPO_ROOT/$APP_NAME.app"
+CONTENTS="$APP_BUNDLE/Contents"
+MACOS_DIR="$CONTENTS/MacOS"
+FRAMEWORKS_DIR="$CONTENTS/Frameworks"
+
+# 1. Build (release) -----------------------------------------------------------
+echo "==> Building $APP_NAME (release)"
+swift build -c release
+
+EXECUTABLE="$REPO_ROOT/.build/release/$APP_NAME"
+
+# 2. Create the bundle layout --------------------------------------------------
+echo "==> Assembling $APP_BUNDLE"
+rm -rf "$APP_BUNDLE"
+mkdir -p "$MACOS_DIR" "$FRAMEWORKS_DIR"
+
+cp "$EXECUTABLE" "$MACOS_DIR/$APP_NAME"
+chmod +x "$MACOS_DIR/$APP_NAME"
+
+# 3. Vendor the dynamic dependencies -------------------------------------------
+#    (liburiparser, libssl, libcrypto, libjansson)
+for dylib in liburiparser.1.dylib libssl.4.dylib libcrypto.4.dylib libjansson.4.dylib; do
+  if [ -f "$REPO_ROOT/vendor/lib/$dylib" ]; then
+    cp "$REPO_ROOT/vendor/lib/$dylib" "$FRAMEWORKS_DIR/"
+  else
+    echo "WARNING: $dylib not found in vendor/lib — run scripts/build-freerdp.sh"
+  fi
+done
+
+# 4. Info.plist -----------------------------------------------------------------
+cp "$REPO_ROOT/scripts/Info.plist" "$CONTENTS/Info.plist"
+
+# 5. Fix rpaths -----------------------------------------------------------------
+#    Point the executable at its own Frameworks directory.
+for dylib in liburiparser.1.dylib libssl.4.dylib libcrypto.4.dylib libjansson.4.dylib; do
+  install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/$APP_NAME" 2>/dev/null || true
+done
+# Make sure the vendored dylibs are located from inside the bundle.
+for dylib in "$FRAMEWORKS_DIR"/*.dylib; do
+  [ -f "$dylib" ] || continue
+  install_name_tool -id "@rpath/$(basename "$dylib")" "$dylib" 2>/dev/null || true
+done
+
+# 6. Ad-hoc codesign (so the bundle opens without Gatekeeper warnings) ---------
+echo "==> Ad-hoc codesigning"
+codesign --force --deep --sign - "$APP_BUNDLE" 2>/dev/null || echo "(codesign skipped)"
+
+echo "==> Done: $APP_BUNDLE"
+echo "    Run with: open '$APP_BUNDLE'"

@@ -1,0 +1,12 @@
+# Build artifacts
+.build/
+.freerdp-src/
+vendor/
+*.xcodeproj/xcuserdata/
+.DS_Store
+
+# SwiftPM
+.swiftpm/
+
+# App bundle
+*.app
