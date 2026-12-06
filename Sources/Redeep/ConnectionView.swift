@@ -14,6 +14,8 @@ struct ConnectionView: View {
     @State private var desktopHeight: String = "800"
     @State private var acceptAllCerts = true
 
+    @FocusState private var hostnameFocused: Bool
+
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
@@ -35,7 +37,14 @@ struct ConnectionView: View {
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
-                        fieldRow("Host", text: $hostname, placeholder: "192.168.1.10")
+                        HStack {
+                            Text("Host")
+                                .frame(width: 80, alignment: .leading)
+                                .foregroundStyle(.secondary)
+                            TextField("192.168.1.10", text: $hostname)
+                                .textFieldStyle(.roundedBorder)
+                                .focused($hostnameFocused)
+                        }
                         fieldRow("Port", text: $port, placeholder: "3389")
                         Divider()
                         fieldRow("Username", text: $username, placeholder: "Administrator")
@@ -93,6 +102,8 @@ struct ConnectionView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             hostname = viewModel.config.hostname
+            // Focus the hostname field so the user can type immediately.
+            hostnameFocused = true
         }
     }
 

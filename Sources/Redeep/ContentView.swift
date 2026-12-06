@@ -16,6 +16,11 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear {
+            // The window exists now — make sure it's the key window so
+            // key events reach the form instead of the Terminal.
+            activateApp()
+        }
     }
 }
 
