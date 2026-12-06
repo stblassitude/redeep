@@ -63,4 +63,28 @@ final class RDPSessionTests: XCTestCase {
         session.destroy()
         XCTAssertTrue(gotFailed)
     }
+
+    func testDoubleStartIsNoOp() {
+        let session = RDPSession()
+        let config = RDPConnectionConfig(hostname: "192.0.2.1")
+        session.start(config: config)
+        // A second start must be a no-op — not create a second session/worker.
+        session.start(config: config)
+        session.destroy()
+    }
+
+    func testDestroyReturnsQuickly() {
+        let session = RDPSession()
+        let config = RDPConnectionConfig(hostname: "192.0.2.1")
+        session.start(config: config)
+
+        // Give the worker a moment to reach the connect.
+        Thread.sleep(forTimeInterval: 0.3)
+
+        let start = Date()
+        session.destroy()
+        // destroy() must not block for the full TCP timeout — the stop event
+        // aborts the in-progress connect and the wait is bounded.
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.0)
+    }
 }

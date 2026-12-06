@@ -3,11 +3,18 @@ import CoreGraphics
 import CFreeRDP
 
 /// A single RDP session, owning the FreeRDP lifecycle on a background thread.
+///
+/// Ownership model: the worker thread owns the session lifecycle. It frees the
+/// session handle on exit, so the handle can never be freed while the worker is
+/// still using it. `destroy()` only signals the worker to stop and waits briefly
+/// — it never frees the session itself.
 public final class RDPSession: @unchecked Sendable {
     private var handle: OpaquePointer?
-    private var workerThread: Thread?
+    private var callbackBoxUnmanaged: Unmanaged<CallbackBox>?
     private let callbackBox = CallbackBox()
     private let workerFinished = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var workerStarted = false
 
     // MARK: - Public callbacks (set by the app)
 
@@ -31,7 +38,12 @@ public final class RDPSession: @unchecked Sendable {
 
     /// Create the session and start the connection on a background thread.
     public func start(config: RDPConnectionConfig) {
-        guard handle == nil else { return }
+        lock.lock()
+        guard handle == nil, !workerStarted else {
+            lock.unlock()
+            return
+        }
+        lock.unlock()
 
         let cHostname = config.hostname.withCString { strdup($0) }
         let cUsername = config.username.isEmpty ? nil : config.username.withCString { strdup($0) }
@@ -64,7 +76,11 @@ public final class RDPSession: @unchecked Sendable {
             onStateChange?(.failed)
             return
         }
+
+        lock.lock()
         handle = created
+        workerStarted = true
+        lock.unlock()
 
         callbackBox.session = self
         var callbacks = redeep_callbacks_t()
@@ -80,58 +96,100 @@ public final class RDPSession: @unchecked Sendable {
         callbacks.on_logon_error = onLogonErrorTrampoline
 
         let box = Unmanaged.passRetained(callbackBox)
+        lock.lock()
+        callbackBoxUnmanaged = box
+        lock.unlock()
         redeep_session_set_callbacks(created, &callbacks, box.toOpaque())
 
-        let worker = Thread { [weak self] in
-            defer { self?.workerFinished.signal() }
-            guard let self, let h = self.handle else { return }
+        // The worker holds the session strongly — it owns the session handle
+        // and frees it on exit, so no one can use a freed handle.
+        let worker = Thread { [self] in
+            defer { self.markWorkerFinished() }
+            guard let h = self.currentHandle() else { return }
             _ = redeep_session_start(h)
+            self.freeSession(h)
         }
         worker.name = "redeep-rdp-worker"
         worker.qualityOfService = .userInitiated
         worker.start()
-        workerThread = worker
     }
 
     /// Request disconnect. Safe to call from any thread.
     public func stop() {
-        guard let handle else { return }
+        guard let handle = currentHandle() else { return }
         redeep_session_stop(handle)
     }
 
-    /// Destroy the session. Waits for the worker thread to finish.
+    /// Request teardown and wait briefly for the worker to finish.
+    ///
+    /// The worker thread performs the actual teardown (freeing the handle), so
+    /// this never blocks for long and never frees the handle while the worker
+    /// is still using it. If the worker is stuck (e.g. in a slow connect), the
+    /// wait is bounded — the worker frees the handle when it eventually exits.
     public func destroy() {
         stop()
-        _ = workerFinished.wait(timeout: .now() + 5.0)
-        if let handle {
-            redeep_session_free(handle)
-            self.handle = nil
+        if isWorkerStarted() {
+            _ = workerFinished.wait(timeout: .now() + 0.5)
         }
+    }
+
+    private func currentHandle() -> OpaquePointer? {
+        lock.lock()
+        defer { lock.unlock() }
+        return handle
+    }
+
+    private func isWorkerStarted() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return workerStarted
+    }
+
+    /// Called on the worker thread when it exits. Releases the callback box
+    /// (retained via Unmanaged.passRetained) and signals the semaphore.
+    private func markWorkerFinished() {
+        lock.lock()
+        if let box = callbackBoxUnmanaged {
+            box.release()
+            callbackBoxUnmanaged = nil
+        }
+        lock.unlock()
+        workerFinished.signal()
+    }
+
+    /// Called on the worker thread after the run loop exits.
+    private func freeSession(_ h: OpaquePointer) {
+        redeep_session_free(h)
+        lock.lock()
+        if handle == h {
+            handle = nil
+        }
+        lock.unlock()
     }
     // MARK: - Input
 
     /// Send a mouse event. `flags` is a combination of PTR_FLAGS_*.
     public func sendMouseEvent(flags: UInt16, x: UInt16, y: UInt16) {
-        guard let handle else { return }
+        guard let handle = currentHandle() else { return }
         redeep_session_send_mouse_event(handle, flags, x, y)
     }
 
     /// Send a keyboard event for a macOS virtual key code.
     public func sendKeyboardEvent(down: Bool, macKeyCode: UInt16) {
-        guard let handle else { return }
+        guard let handle = currentHandle() else { return }
         let flags: UInt16 = down ? 0x4000 : 0x8000  // KBD_FLAGS_DOWN / RELEASE
         redeep_session_send_keyboard_event(handle, flags, macKeyCode)
     }
 
     /// Send a modifier key event (RDP scancode, e.g. 0x2A for LSHIFT).
     public func sendModifierEvent(scancode: UInt8, down: Bool) {
-        guard let handle else { return }
+        guard let handle = currentHandle() else { return }
         redeep_session_send_modifier_event(handle, scancode, down)
     }
 
     /// Release all tracked modifier keys.
     public func releaseKeys() {
-        guard let handle else { return }
+        guard let handle = currentHandle() else { return }
         redeep_session_release_keys(handle)
     }
 
@@ -139,7 +197,7 @@ public final class RDPSession: @unchecked Sendable {
 
     /// Read the current framebuffer (owned by the session — do NOT free).
     public func framebuffer() -> (buffer: UnsafePointer<UInt8>?, stride: Int, width: Int, height: Int, bytesPerPixel: Int)? {
-        guard let handle else { return nil }
+        guard let handle = currentHandle() else { return nil }
         var buffer: UnsafePointer<UInt8>?
         var stride: UInt32 = 0
         var width: UInt32 = 0
@@ -152,7 +210,7 @@ public final class RDPSession: @unchecked Sendable {
 
     /// Consume the dirty rect from the last EndPaint. Returns nil if none.
     public func consumeDirtyRect() -> CGRect? {
-        guard let handle else { return nil }
+        guard let handle = currentHandle() else { return nil }
         var x: Int32 = 0
         var y: Int32 = 0
         var w: UInt32 = 0
@@ -164,13 +222,13 @@ public final class RDPSession: @unchecked Sendable {
 
     /// Resize the desktop (Swift must also resize the view).
     public func resize(width: UInt32, height: UInt32) -> Bool {
-        guard let handle else { return false }
+        guard let handle = currentHandle() else { return false }
         return redeep_session_resize(handle, width, height)
     }
 
     /// Current desktop size (if connected).
     public func desktopSize() -> (width: UInt32, height: UInt32)? {
-        guard let handle else { return nil }
+        guard let handle = currentHandle() else { return nil }
         var buffer: UnsafePointer<UInt8>?
         var stride: UInt32 = 0
         var width: UInt32 = 0
