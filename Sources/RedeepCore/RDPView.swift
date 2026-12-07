@@ -173,19 +173,10 @@ public final class RDPView: NSView {
             return
         }
 
-        let imageSize = NSSize(width: CGFloat(cgImage.width), height: CGFloat(cgImage.height))
-        let scale = min(bounds.width / imageSize.width, bounds.height / imageSize.height)
-        let drawSize = NSSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        let origin = NSPoint(
-            x: (bounds.width - drawSize.width) / 2,
-            y: (bounds.height - drawSize.height) / 2
-        )
-
-        viewCG.saveGState()
-        viewCG.setFillColor(NSColor.black.cgColor)
-        viewCG.fill(bounds)
-        viewCG.draw(cgImage, in: NSRect(origin: origin, size: drawSize))
-        viewCG.restoreGState()
+        // The framebuffer fills the view's bounds — scaled up or down with the
+        // window. The content area keeps the desktop's aspect ratio, so this
+        // is a uniform fill, never letterboxing.
+        viewCG.draw(cgImage, in: bounds)
     }
 
     // MARK: - Input
@@ -193,21 +184,12 @@ public final class RDPView: NSView {
     /// Convert a view point to desktop coordinates (RDP top-left origin).
     private func desktopCoordinates(for viewPoint: CGPoint) -> (x: UInt16, y: UInt16) {
         guard let session, let fb = session.framebuffer() else { return (0, 0) }
+        guard bounds.width > 0, bounds.height > 0, fb.width > 0, fb.height > 0 else { return (0, 0) }
 
-        let imageSize = NSSize(width: CGFloat(fb.width), height: CGFloat(fb.height))
-        let scale = min(bounds.width / imageSize.width, bounds.height / imageSize.height)
-        let drawSize = NSSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        let origin = NSPoint(
-            x: (bounds.width - drawSize.width) / 2,
-            y: (bounds.height - drawSize.height) / 2
-        )
-
-        let relativeX = viewPoint.x - origin.x
-        let relativeY = viewPoint.y - origin.y
-
-        let desktopX = Int(relativeX / scale)
+        // The framebuffer fills the view's bounds (see draw(_:)).
+        let desktopX = Int(viewPoint.x / bounds.width * CGFloat(fb.width))
         // Flip Y: Cocoa origin bottom-left, RDP origin top-left.
-        let desktopY = Int(imageSize.height - relativeY / scale)
+        let desktopY = Int((1.0 - viewPoint.y / bounds.height) * CGFloat(fb.height))
 
         let clampedX = min(max(desktopX, 0), fb.width - 1)
         let clampedY = min(max(desktopY, 0), fb.height - 1)

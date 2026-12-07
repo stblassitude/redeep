@@ -16,9 +16,12 @@ Windows (or other RDP) desktop over the network, renders the session into an
   falls back to the hostname when left empty
 - Per-connection session window: each connection opens its own resizable window
   titled with the connection name, at the requested desktop size (1:1 — scaled
-  down to fit the screen). Resizing keeps the desktop's aspect ratio. Double-
-  clicking an entry in the list opens (or brings to the front) its session
-  window; closing the window disconnects the session
+  down to fit the screen). The framebuffer fills the window at any size. The
+  desktop's aspect ratio applies to the window's content area (the outside
+  size is the scaled framebuffer plus the window chrome); resizing keeps the
+  content area at the desktop's ratio. Double-clicking an entry in the list
+  opens (or brings to the front) its session window; closing the window
+  disconnects the session
 - Software GDI rendering with the rdpgfx graphics pipeline
 - Mouse: move, left/right/middle button, scroll wheel (vertical + horizontal)
 - Keyboard: full scancode mapping (macOS key codes → RDP scancodes), modifier tracking

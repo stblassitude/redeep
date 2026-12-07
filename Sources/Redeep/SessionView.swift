@@ -91,7 +91,8 @@ private struct SessionContent: View {
     }
 
     /// The initial content size: the desktop at 1:1, scaled down to fit the
-    /// screen the window will appear on.
+    /// screen the window will appear on. This is the content area — the outside
+    /// size is the content size plus the window chrome (see applyInitialSize).
     private var fitSize: CGSize {
         WindowConfigurator.initialContentSize(desktopSize)
     }
@@ -116,8 +117,9 @@ private struct SessionContent: View {
                     .foregroundStyle(.secondary)
             }
         }
-        // The overlay fills the content area so SwiftUI sizes the window for
-        // the fit size before the RDPView is inserted.
+        // The overlay keeps the fit size so SwiftUI opens the window at the
+        // fit size before the RDPView is inserted. The window is re-sized
+        // precisely (with the actual chrome added) by WindowConfigurator.
         .frame(width: fitSize.width, height: fitSize.height)
     }
 
@@ -171,6 +173,11 @@ private struct FlippedRDPView: NSViewRepresentable {
 /// so these are applied once the view is in the hierarchy (the same deferred-
 /// dispatch pattern as `makeFirstResponder`). The initial size is applied
 /// once — the window stays user-resizable afterwards.
+///
+/// The sizing works in terms of the CONTENT area, never the outside frame:
+/// the scaled framebuffer size (the content area) is constrained to the
+/// desktop's aspect ratio, and the window chrome is added to it to get the
+/// outside size — see `applyInitialSize`.
 private struct WindowConfigurator: NSViewRepresentable {
     let title: String
     let desktopSize: CGSize
@@ -186,19 +193,23 @@ private struct WindowConfigurator: NSViewRepresentable {
             guard let window = view.window, !coordinator.didConfigure else { return }
             coordinator.didConfigure = true
             window.title = title
-            // The RDP resolution is fixed — keep the window's aspect ratio at
-            // the desktop's ratio while resizing.
+            // The RDP resolution is fixed — keep the CONTENT size at the
+            // desktop's aspect ratio while the user resizes. The outside size
+            // is content + chrome; the ratio applies to the content area only.
             window.contentAspectRatio = Self.reducedAspectRatio(desktopSize)
             // Open at 1:1 (desktop size), scaled down to fit the screen it will
             // appear on. Applied once, after the window exists — this overrides
             // the stale window frame SwiftUI restores from the plist.
-            window.setContentSize(Self.initialContentSize(desktopSize))
+            Self.applyInitialSize(window: window, desktopSize: desktopSize)
         }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
+        // Re-apply on every layout pass so the title and the content-size
+        // aspect ratio survive SwiftUI's re-layouts.
         nsView.window?.title = title
+        nsView.window?.contentAspectRatio = Self.reducedAspectRatio(desktopSize)
     }
 
     final class Coordinator {
@@ -218,17 +229,49 @@ private struct WindowConfigurator: NSViewRepresentable {
     }
 
     /// The initial content size: the desktop at 1:1, or scaled down to fit
-    /// the visible frame of the screen the window will appear on.
-    static func initialContentSize(_ desktop: CGSize) -> CGSize {
+    /// the visible frame of the screen the window will appear on. The content
+    /// area is the scaled framebuffer — the window chrome is added to it to
+    /// get the outside size (see `applyInitialSize`).
+    static func initialContentSize(_ desktop: CGSize, window: NSWindow? = nil) -> CGSize {
         guard let screen = screenUnderMouse() ?? NSScreen.main else { return desktop }
-        // Chrome allowance: title bar, borders and a small safety margin.
-        let chrome = NSSize(width: 24, height: 48)
+        // Subtract the window chrome (title bar + borders) from the space the
+        // window can occupy, so the outside size still fits the screen.
+        let chrome = window.map(chromeSize) ?? fallbackChrome
         let available = NSSize(
             width: max(screen.visibleFrame.width - chrome.width, 1),
             height: max(screen.visibleFrame.height - chrome.height, 1)
         )
         let scale = min(1.0, available.width / desktop.width, available.height / desktop.height)
         return NSSize(width: desktop.width * scale, height: desktop.height * scale)
+    }
+
+    /// The actual window chrome — the difference between the window's outside
+    /// frame and its content rectangle (title bar + borders).
+    static func chromeSize(_ window: NSWindow) -> NSSize {
+        NSSize(
+            width: max(window.frame.size.width - window.contentLayoutRect.size.width, 0),
+            height: max(window.frame.size.height - window.contentLayoutRect.size.height, 0)
+        )
+    }
+
+    /// Chrome estimate used before the window exists (the overlay is sized to
+    /// match the window it will open at, before the deferred dispatch runs).
+    /// A SwiftUI window's title bar is ~32 points.
+    static var fallbackChrome: NSSize { NSSize(width: 0, height: 32) }
+
+    /// Apply the initial window size: the scaled framebuffer size (the content
+    /// area) plus the window chrome — the outside frame is the content size
+    /// plus chrome, so the window fits the screen it will appear on.
+    static func applyInitialSize(window: NSWindow, desktopSize: CGSize) {
+        let contentSize = initialContentSize(desktopSize, window: window)
+        let chrome = chromeSize(window)
+        let frame = NSRect(
+            x: window.frame.origin.x,
+            y: window.frame.origin.y,
+            width: contentSize.width + chrome.width,
+            height: contentSize.height + chrome.height
+        )
+        window.setFrame(frame, display: true)
     }
 
     /// The screen the new window will appear on (the one under the cursor,
