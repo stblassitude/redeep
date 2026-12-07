@@ -44,11 +44,11 @@ private struct SessionContent: View {
             }
         }
         .background(Color.black)
-        .frame(minWidth: 480, minHeight: 360)
+        .frame(minWidth: 480, minHeight: 480 * CGFloat(request.connection.desktopHeight) / CGFloat(request.connection.desktopWidth))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(WindowConfigurator(
             title: request.connection.displayName,
-            idealSize: CGSize(
+            desktopSize: CGSize(
                 width: CGFloat(request.connection.desktopWidth),
                 height: CGFloat(request.connection.desktopHeight)
             )
@@ -151,28 +151,33 @@ private struct FlippedRDPView: NSViewRepresentable {
     func updateNSView(_ nsView: RDPView, context: Context) {}
 }
 
-/// Applies the session window's title and initial size.
+/// Applies the session window's title, aspect ratio and initial size.
 ///
 /// The hosting window is not attached to the view yet when `makeNSView` runs,
-/// so the title and size are applied once the view is in the hierarchy (the
-/// same deferred-dispatch pattern as `makeFirstResponder`). The initial size
-/// is applied once — the window stays user-resizable afterwards.
+/// so these are applied once the view is in the hierarchy (the same deferred-
+/// dispatch pattern as `makeFirstResponder`). The initial size is applied
+/// once — the window stays user-resizable afterwards.
 private struct WindowConfigurator: NSViewRepresentable {
     let title: String
-    let idealSize: CGSize
+    let desktopSize: CGSize
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         let title = self.title
-        let idealSize = self.idealSize
+        let desktopSize = self.desktopSize
         let coordinator = context.coordinator
         DispatchQueue.main.async {
             guard let window = view.window, !coordinator.didConfigure else { return }
             coordinator.didConfigure = true
             window.title = title
-            window.setContentSize(idealSize)
+            // The RDP resolution is fixed — keep the window's aspect ratio at
+            // the desktop's ratio while resizing.
+            window.contentAspectRatio = Self.reducedAspectRatio(desktopSize)
+            // Open the window at 1:1 (desktop size), scaled down to fit the
+            // screen it will appear on.
+            window.setContentSize(Self.initialContentSize(desktopSize))
         }
         return view
     }
@@ -183,5 +188,42 @@ private struct WindowConfigurator: NSViewRepresentable {
 
     final class Coordinator {
         var didConfigure = false
+    }
+
+    /// The desktop size reduced to its simplest whole-number ratio, e.g.
+    /// 1280×800 → 8×5. Keeping the ratio reduced (rather than the exact pixel
+    /// size) lets the window resize to any scale, not just at the desktop's
+    /// exact dimensions.
+    static func reducedAspectRatio(_ desktop: CGSize) -> NSSize {
+        let w = Int(desktop.width)
+        let h = Int(desktop.height)
+        guard w > 0, h > 0 else { return .zero }
+        let g = gcd(w, h)
+        return NSSize(width: w / g, height: h / g)
+    }
+
+    /// The initial content size: the desktop at 1:1, or scaled down to fit
+    /// the visible frame of the screen the window will appear on.
+    static func initialContentSize(_ desktop: CGSize) -> CGSize {
+        guard let screen = screenUnderMouse() ?? NSScreen.main else { return desktop }
+        // Chrome allowance: title bar, borders and a small safety margin.
+        let chrome = NSSize(width: 24, height: 48)
+        let available = NSSize(
+            width: max(screen.visibleFrame.width - chrome.width, 1),
+            height: max(screen.visibleFrame.height - chrome.height, 1)
+        )
+        let scale = min(1.0, available.width / desktop.width, available.height / desktop.height)
+        return NSSize(width: desktop.width * scale, height: desktop.height * scale)
+    }
+
+    /// The screen the new window will appear on (the one under the cursor,
+    /// which is where macOS places new windows).
+    static func screenUnderMouse() -> NSScreen? {
+        let location = NSEvent.mouseLocation
+        return NSScreen.screens.first { $0.frame.contains(location) }
+    }
+
+    static func gcd(_ a: Int, _ b: Int) -> Int {
+        b == 0 ? a : gcd(b, a % b)
     }
 }

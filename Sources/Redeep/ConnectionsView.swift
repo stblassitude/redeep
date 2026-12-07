@@ -109,9 +109,10 @@ struct ConnectionsView: View {
             ForEach(store.connections) { connection in
                 connectionRow(connection)
                     .tag(connection.id)
-                    .onTapGesture {
-                        selection = connection.id
-                    }
+                    // Single-tap selection is handled by the List's built-in
+                    // selection; only the double-tap drives the window here.
+                    // Keeping a separate single-tap gesture on the row breaks
+                    // the double-tap on an already-selected row.
                     .onTapGesture(count: 2) {
                         connect(connection)
                     }
@@ -178,7 +179,9 @@ struct ConnectionsView: View {
 
     private func connect(_ connection: SavedConnection) {
         // Raise the Connections window (if needed) first, then open the session
-        // window so it lands on top with focus.
+        // window so it lands on top with focus. If a session window is already
+        // open for this connection, openWindow brings that window to the front
+        // instead of opening a new one.
         openWindow(id: "connections")
         openWindow(id: "session", value: SessionRequest(connection: connection))
     }
