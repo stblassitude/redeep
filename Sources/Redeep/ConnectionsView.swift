@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// The Connections window: a list of saved connections.
 struct ConnectionsView: View {
@@ -15,6 +16,12 @@ struct ConnectionsView: View {
     private var selectedConnection: SavedConnection? {
         guard let selection else { return nil }
         return store.connections.first { $0.id == selection }
+    }
+
+    /// The system double-click interval — the window within which two taps on
+    /// the same row count as a double-click.
+    private var doubleClickInterval: TimeInterval {
+        NSEvent.doubleClickInterval
     }
 
     var body: some View {
@@ -106,24 +113,29 @@ struct ConnectionsView: View {
     // MARK: - List
 
     private var connectionsList: some View {
-        List(selection: $selection) {
-            ForEach(store.connections) { connection in
-                connectionRow(connection)
-                    .tag(connection.id)
-                    // Single-tap selection is handled by the List's built-in
-                    // selection. Double-tap is detected manually with a
-                    // high-priority gesture so it fires even when the row is
-                    // already selected (the List's built-in selection gesture
-                    // would otherwise consume the tap).
-                    .highPriorityGesture(
-                        TapGesture()
-                            .onEnded {
-                                handleRowTap(connection)
-                            }
-                    )
+        // A plain scrollable list rather than a List: the List's built-in
+        // selection gesture competes with row gestures, so a double-tap on a
+        // row never fires. Manual selection + a single row gesture is reliable.
+        ScrollView {
+            LazyVStack(spacing: 4) {
+                ForEach(store.connections) { connection in
+                    connectionRow(connection)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(selection == connection.id ? Color.accentColor.opacity(0.18) : Color.clear)
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            handleRowTap(connection)
+                        }
+                }
             }
+            .padding(.vertical, 6)
         }
-        .listStyle(.inset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func connectionRow(_ connection: SavedConnection) -> some View {
@@ -182,15 +194,18 @@ struct ConnectionsView: View {
 
     // MARK: - Actions
 
-    /// Detects a double-tap manually: two taps on the same row within a short
-    /// window. Works regardless of whether the row is already selected.
+    /// Detects a double-tap manually: two taps on the same row within the
+    /// system double-click interval. Works regardless of whether the row is
+    /// already selected.
     private func handleRowTap(_ connection: SavedConnection) {
         let now = Date()
-        if let last = lastTap, last.id == connection.id, now.timeIntervalSince(last.date) < 0.35 {
+        if let last = lastTap, last.id == connection.id, now.timeIntervalSince(last.date) < doubleClickInterval {
             lastTap = nil
+            selection = connection.id
             connect(connection)
         } else {
             lastTap = (connection.id, now)
+            selection = connection.id
         }
     }
 
