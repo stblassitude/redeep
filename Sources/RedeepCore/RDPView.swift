@@ -11,12 +11,11 @@ public final class RDPView: NSView {
 
     // MARK: - Layout
 
-    /// The natural size SwiftUI uses to size the window. Set by the session
-    /// view to the fit size (desktop size, scaled down to fit the screen).
-    public var intrinsicSize: NSSize = NSSize(width: 1280, height: 800)
-
+    // The view reports no intrinsic size, so SwiftUI lets it fill the window.
+    // The window is sized explicitly (see WindowConfigurator) and the
+    // framebuffer is scaled to fill the view's bounds — see draw(_:).
     override public var intrinsicContentSize: NSSize {
-        intrinsicSize
+        .zero
     }
 
     // MARK: - Rendering state

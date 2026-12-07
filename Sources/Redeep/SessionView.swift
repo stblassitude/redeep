@@ -126,8 +126,6 @@ private struct SessionContent: View {
     private func setupView() {
         guard let session = viewModel.session else { return }
         let view = RDPView(session: session)
-        // Give the view the fit size so SwiftUI opens the window at that size.
-        view.intrinsicSize = fitSize
         rdpView = view
 
         // Wire session callbacks into the view. The view model owns

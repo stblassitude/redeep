@@ -111,12 +111,16 @@ struct ConnectionsView: View {
                 connectionRow(connection)
                     .tag(connection.id)
                     // Single-tap selection is handled by the List's built-in
-                    // selection. Double-tap is detected manually so it fires
-                    // even when the row is already selected (the List's
-                    // .onTapGesture(count: 2) does not).
-                    .onTapGesture {
-                        handleRowTap(connection)
-                    }
+                    // selection. Double-tap is detected manually with a
+                    // high-priority gesture so it fires even when the row is
+                    // already selected (the List's built-in selection gesture
+                    // would otherwise consume the tap).
+                    .highPriorityGesture(
+                        TapGesture()
+                            .onEnded {
+                                handleRowTap(connection)
+                            }
+                    )
             }
         }
         .listStyle(.inset)
