@@ -1,7 +1,7 @@
 import SwiftUI
 import RedeepCore
 
-/// The connection form: hostname, port, credentials, display options.
+/// The connection form: name, hostname, port, credentials, display options.
 ///
 /// Used in the add/edit sheet of the Connections window. Produces a
 /// `SavedConnection` on save — the caller decides whether to add or update.
@@ -11,6 +11,7 @@ struct ConnectionFormView: View {
     let onSave: (SavedConnection) -> Void
     let onCancel: () -> Void
 
+    @State private var name: String
     @State private var hostname: String
     @State private var port: String
     @State private var username: String
@@ -28,6 +29,7 @@ struct ConnectionFormView: View {
         self.initial = initial
         self.onSave = onSave
         self.onCancel = onCancel
+        _name = State(initialValue: initial.name)
         _hostname = State(initialValue: initial.hostname)
         _port = State(initialValue: String(initial.port))
         _username = State(initialValue: initial.username)
@@ -42,6 +44,14 @@ struct ConnectionFormView: View {
         VStack(spacing: 14) {
             Text(initial.hostname.isEmpty ? "Add Connection" : "Edit Connection")
                 .font(.system(size: 20, weight: .bold, design: .rounded))
+
+            HStack {
+                Text("Name")
+                    .frame(width: 80, alignment: .leading)
+                    .foregroundStyle(.secondary)
+                TextField("Office PC (optional)", text: $name)
+                    .textFieldStyle(.roundedBorder)
+            }
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 10) {
@@ -113,6 +123,7 @@ struct ConnectionFormView: View {
 
         let connection = SavedConnection(
             id: initial.id,
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             hostname: trimmedHostname,
             port: portValue,
             username: username,

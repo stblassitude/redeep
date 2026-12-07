@@ -7,6 +7,8 @@ import RedeepCore
 /// configuration used to start a session). It carries no session state.
 struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
     var id: UUID
+    /// Optional friendly name. When left empty, the hostname is used instead.
+    var name: String
     var hostname: String
     var port: Int
     var username: String
@@ -18,6 +20,7 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
 
     init(
         id: UUID = UUID(),
+        name: String = "",
         hostname: String,
         port: Int = 3389,
         username: String = "",
@@ -28,6 +31,7 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         acceptAllCertificates: Bool = true
     ) {
         self.id = id
+        self.name = name
         self.hostname = hostname
         self.port = port
         self.username = username
@@ -36,6 +40,26 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         self.desktopWidth = desktopWidth
         self.desktopHeight = desktopHeight
         self.acceptAllCertificates = acceptAllCertificates
+    }
+
+    // Custom decoding: the `name` field was added after the first connections
+    // were saved — older entries must keep loading with an empty name.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        hostname = try container.decode(String.self, forKey: .hostname)
+        port = try container.decode(Int.self, forKey: .port)
+        username = try container.decode(String.self, forKey: .username)
+        password = try container.decode(String.self, forKey: .password)
+        domain = try container.decode(String.self, forKey: .domain)
+        desktopWidth = try container.decode(Int.self, forKey: .desktopWidth)
+        desktopHeight = try container.decode(Int.self, forKey: .desktopHeight)
+        acceptAllCertificates = try container.decode(Bool.self, forKey: .acceptAllCertificates)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, hostname, port, username, password, domain, desktopWidth, desktopHeight, acceptAllCertificates
     }
 
     /// The runtime configuration used to start a session.
@@ -52,14 +76,21 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         )
     }
 
-    /// Short display label, e.g. "192.168.1.10:3389".
+    /// The name shown for the connection: the user-provided name, or the
+    /// hostname when the name is left empty.
     var displayName: String {
-        "\(hostname):\(port)"
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? hostname : trimmed
     }
 
-    /// Secondary line under the name in the list, e.g. "user@WORKGROUP · 1280×800".
+    /// Secondary line under the name in the list, e.g. "192.168.1.10:3389 · user@WORKGROUP · 1280×800".
+    /// The hostname:port prefix is omitted when the name is empty — the
+    /// hostname is already shown as the primary label in that case.
     var subtitle: String {
         var parts: [String] = []
+        if !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append("\(hostname):\(port)")
+        }
         let credentials = username.isEmpty ? "" : (domain.isEmpty ? username : "\(username)@\(domain)")
         if !credentials.isEmpty {
             parts.append(credentials)

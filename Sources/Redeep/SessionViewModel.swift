@@ -23,10 +23,6 @@ final class SessionViewModel: ObservableObject {
     /// create the `RDPView` and wire rendering callbacks.
     private(set) var session: RDPSession?
 
-    /// Set when the user cancelled the connection — suppresses the
-    /// "Connection failed" message for the resulting .failed state.
-    private var userRequestedStop = false
-
     init(connection: SavedConnection) {
         self.connection = connection
     }
@@ -36,7 +32,6 @@ final class SessionViewModel: ObservableObject {
         guard phase == .idle else { return }
 
         errorMessage = nil
-        userRequestedStop = false
         phase = .connecting
         isConnected = false
 
@@ -51,12 +46,6 @@ final class SessionViewModel: ObservableObject {
         }
 
         session.start(config: connection.config)
-    }
-
-    /// Request a disconnect (user-initiated).
-    func disconnect() {
-        userRequestedStop = true
-        session?.stop()
     }
 
     /// Tear down the session. Safe to call from any thread.
@@ -78,15 +67,8 @@ final class SessionViewModel: ObservableObject {
             isConnected = false
             phase = .disconnected
         case .failed:
-            // A user-initiated cancel is not a failure — go back silently.
-            if userRequestedStop {
-                userRequestedStop = false
-                errorMessage = nil
-                phase = .disconnected
-            } else {
-                errorMessage = errorMessage ?? "Connection failed. Check the hostname and credentials."
-                phase = .failed
-            }
+            errorMessage = errorMessage ?? "Connection failed. Check the hostname and credentials."
+            phase = .failed
             isConnected = false
         }
     }

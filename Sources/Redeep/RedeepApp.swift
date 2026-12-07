@@ -37,7 +37,7 @@ struct RedeepApp: App {
         WindowGroup("Session", id: "session", for: SessionRequest.self) { request in
             SessionView(request: request.wrappedValue)
         }
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
     }
 }
 

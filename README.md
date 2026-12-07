@@ -10,11 +10,13 @@ Windows (or other RDP) desktop over the network, renders the session into an
 ## Features
 
 - Swift / SwiftUI app (macOS 14+)
-- Connections window: a list of saved connections (hostname, port, credentials,
-  desktop size), persisted in the app's preferences — connect, add, edit and
-  remove entries
-- Per-connection session window: each connection opens its own window at the
-  requested desktop size, with a toolbar for disconnecting
+- Connections window: a list of saved connections (name, hostname, port,
+  credentials, desktop size), persisted in the app's preferences — connect, add,
+  edit and remove entries. The optional name is shown as the window title and
+  falls back to the hostname when left empty
+- Per-connection session window: each connection opens its own resizable window
+  titled with the connection name, at the requested desktop size — closing the
+  window disconnects the session
 - Software GDI rendering with the rdpgfx graphics pipeline
 - Mouse: move, left/right/middle button, scroll wheel (vertical + horizontal)
 - Keyboard: full scancode mapping (macOS key codes → RDP scancodes), modifier tracking
@@ -82,7 +84,7 @@ codesigns the bundle.
 │  ConnectionsWindow → ConnectionsView                      │
 │    (list, add/edit sheet, delete)                         │
 │  SessionWindow  → SessionView                             │
-│    (toolbar + RDPView per connection)                     │
+│    (RDPView per connection)                               │
 │  ConnectionsStore — saved connections (UserDefaults)      │
 └──────────────┬───────────────────────────────────────────┘
                │

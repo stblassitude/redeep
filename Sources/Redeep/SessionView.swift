@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import RedeepCore
 
-/// The session window: the RDP framebuffer plus a small toolbar.
+/// The session window: the RDP framebuffer, sized to the desktop.
 struct SessionView: View {
     @Environment(\.dismissWindow) private var dismissWindow
 
@@ -32,25 +32,27 @@ private struct SessionContent: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            toolbar
-
-            Divider()
-
-            ZStack {
-                if let rdpView {
-                    // The RDPView owns the framebuffer rendering.
-                    FlippedRDPView(rdpView: rdpView)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-
-                if !viewModel.isConnected {
-                    overlay
-                }
+        ZStack {
+            if let rdpView {
+                // The RDPView owns the framebuffer rendering.
+                FlippedRDPView(rdpView: rdpView)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .background(Color.black)
+
+            if !viewModel.isConnected {
+                overlay
+            }
         }
-        .frame(width: CGFloat(request.connection.desktopWidth), height: CGFloat(request.connection.desktopHeight))
+        .background(Color.black)
+        .frame(minWidth: 480, minHeight: 360)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WindowConfigurator(
+            title: request.connection.displayName,
+            idealSize: CGSize(
+                width: CGFloat(request.connection.desktopWidth),
+                height: CGFloat(request.connection.desktopHeight)
+            )
+        ))
         .onAppear {
             viewModel.connect()
             setupView()
@@ -76,40 +78,11 @@ private struct SessionContent: View {
             }
         }
         .onChange(of: viewModel.phase) { _, phase in
-            // User-initiated disconnect: close the window.
+            // The session ended on its own (e.g. the server dropped): close the window.
             if phase == .disconnected {
                 dismissWindow()
             }
         }
-    }
-
-    // MARK: - Toolbar
-
-    private var toolbar: some View {
-        HStack {
-            Label("Redeep", systemImage: "desktopcomputer")
-                .font(.headline)
-
-            Spacer()
-
-            Text(request.connection.displayName)
-                .foregroundStyle(.secondary)
-                .font(.system(size: 13, design: .monospaced))
-
-            Spacer()
-
-            Button(viewModel.phase == .failed ? "Close" : "Disconnect") {
-                if viewModel.phase == .failed {
-                    dismissWindow()
-                } else {
-                    viewModel.disconnect()
-                }
-            }
-            .buttonStyle(.bordered)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 
     // MARK: - Overlay
@@ -176,4 +149,39 @@ private struct FlippedRDPView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: RDPView, context: Context) {}
+}
+
+/// Applies the session window's title and initial size.
+///
+/// The hosting window is not attached to the view yet when `makeNSView` runs,
+/// so the title and size are applied once the view is in the hierarchy (the
+/// same deferred-dispatch pattern as `makeFirstResponder`). The initial size
+/// is applied once — the window stays user-resizable afterwards.
+private struct WindowConfigurator: NSViewRepresentable {
+    let title: String
+    let idealSize: CGSize
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        let title = self.title
+        let idealSize = self.idealSize
+        let coordinator = context.coordinator
+        DispatchQueue.main.async {
+            guard let window = view.window, !coordinator.didConfigure else { return }
+            coordinator.didConfigure = true
+            window.title = title
+            window.setContentSize(idealSize)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        nsView.window?.title = title
+    }
+
+    final class Coordinator {
+        var didConfigure = false
+    }
 }
