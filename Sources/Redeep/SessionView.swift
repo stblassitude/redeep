@@ -44,14 +44,11 @@ private struct SessionContent: View {
             }
         }
         .background(Color.black)
-        .frame(minWidth: 480, minHeight: 480 * CGFloat(request.connection.desktopHeight) / CGFloat(request.connection.desktopWidth))
+        .frame(minWidth: 320, minHeight: 320 * desktopSize.height / desktopSize.width)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(WindowConfigurator(
             title: request.connection.displayName,
-            desktopSize: CGSize(
-                width: CGFloat(request.connection.desktopWidth),
-                height: CGFloat(request.connection.desktopHeight)
-            )
+            desktopSize: desktopSize
         ))
         .onAppear {
             viewModel.connect()
@@ -85,6 +82,20 @@ private struct SessionContent: View {
         }
     }
 
+    /// The desktop size (in points) — the fixed resolution the framebuffer renders at.
+    private var desktopSize: CGSize {
+        CGSize(
+            width: CGFloat(request.connection.desktopWidth),
+            height: CGFloat(request.connection.desktopHeight)
+        )
+    }
+
+    /// The initial content size: the desktop at 1:1, scaled down to fit the
+    /// screen the window will appear on.
+    private var fitSize: CGSize {
+        WindowConfigurator.initialContentSize(desktopSize)
+    }
+
     // MARK: - Overlay
 
     private var overlay: some View {
@@ -105,6 +116,9 @@ private struct SessionContent: View {
                     .foregroundStyle(.secondary)
             }
         }
+        // The overlay fills the content area so SwiftUI sizes the window for
+        // the fit size before the RDPView is inserted.
+        .frame(width: fitSize.width, height: fitSize.height)
     }
 
     // MARK: - Setup
@@ -112,6 +126,8 @@ private struct SessionContent: View {
     private func setupView() {
         guard let session = viewModel.session else { return }
         let view = RDPView(session: session)
+        // Give the view the fit size so SwiftUI opens the window at that size.
+        view.intrinsicSize = fitSize
         rdpView = view
 
         // Wire session callbacks into the view. The view model owns
@@ -175,8 +191,9 @@ private struct WindowConfigurator: NSViewRepresentable {
             // The RDP resolution is fixed — keep the window's aspect ratio at
             // the desktop's ratio while resizing.
             window.contentAspectRatio = Self.reducedAspectRatio(desktopSize)
-            // Open the window at 1:1 (desktop size), scaled down to fit the
-            // screen it will appear on.
+            // Open at 1:1 (desktop size), scaled down to fit the screen it will
+            // appear on. Applied once, after the window exists — this overrides
+            // the stale window frame SwiftUI restores from the plist.
             window.setContentSize(Self.initialContentSize(desktopSize))
         }
         return view

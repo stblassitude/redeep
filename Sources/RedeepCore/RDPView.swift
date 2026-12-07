@@ -9,6 +9,16 @@ public final class RDPView: NSView {
     /// Whether the session is currently connected (input forwarding gate).
     public private(set) var isConnected = false
 
+    // MARK: - Layout
+
+    /// The natural size SwiftUI uses to size the window. Set by the session
+    /// view to the fit size (desktop size, scaled down to fit the screen).
+    public var intrinsicSize: NSSize = NSSize(width: 1280, height: 800)
+
+    override public var intrinsicContentSize: NSSize {
+        intrinsicSize
+    }
+
     // MARK: - Rendering state
 
     private let colorSpace: CGColorSpace

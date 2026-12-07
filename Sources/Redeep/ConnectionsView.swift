@@ -10,6 +10,7 @@ struct ConnectionsView: View {
     @State private var editingConnection: SavedConnection?
     @State private var pendingDelete: SavedConnection?
     @State private var showDeleteAlert = false
+    @State private var lastTap: (id: UUID, date: Date)?
 
     private var selectedConnection: SavedConnection? {
         guard let selection else { return nil }
@@ -110,11 +111,11 @@ struct ConnectionsView: View {
                 connectionRow(connection)
                     .tag(connection.id)
                     // Single-tap selection is handled by the List's built-in
-                    // selection; only the double-tap drives the window here.
-                    // Keeping a separate single-tap gesture on the row breaks
-                    // the double-tap on an already-selected row.
-                    .onTapGesture(count: 2) {
-                        connect(connection)
+                    // selection. Double-tap is detected manually so it fires
+                    // even when the row is already selected (the List's
+                    // .onTapGesture(count: 2) does not).
+                    .onTapGesture {
+                        handleRowTap(connection)
                     }
             }
         }
@@ -176,6 +177,18 @@ struct ConnectionsView: View {
     }
 
     // MARK: - Actions
+
+    /// Detects a double-tap manually: two taps on the same row within a short
+    /// window. Works regardless of whether the row is already selected.
+    private func handleRowTap(_ connection: SavedConnection) {
+        let now = Date()
+        if let last = lastTap, last.id == connection.id, now.timeIntervalSince(last.date) < 0.35 {
+            lastTap = nil
+            connect(connection)
+        } else {
+            lastTap = (connection.id, now)
+        }
+    }
 
     private func connect(_ connection: SavedConnection) {
         // Raise the Connections window (if needed) first, then open the session
