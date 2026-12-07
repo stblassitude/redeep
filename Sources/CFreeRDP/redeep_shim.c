@@ -63,6 +63,10 @@ struct redeep_session
     volatile uint32_t pending_resize_width;
     volatile uint32_t pending_resize_height;
     volatile BOOL     has_pending_resize;
+
+    /* Display Control channel — the host's dynamic-resize support. */
+    DispClientContext* disp;
+    volatile BOOL           resize_supported;
 };
 
 static redeep_session_t* REDEEP_FROM_INSTANCE(freerdp* instance)
@@ -278,6 +282,31 @@ static BOOL redeep_desktop_resize(rdpContext* context)
 }
 
 /* --------------------------------------------------------------------------- */
+/* Display Control (dynamic resize)                                           */
+/* --------------------------------------------------------------------------- */
+
+/* Called when the server sends the Display Control caps PDU — the host
+   supports dynamic framebuffer resizing. */
+static UINT redeep_disp_caps(DispClientContext* disp, UINT32 maxNumMonitors,
+                             UINT32 maxMonitorAreaFactorA, UINT32 maxMonitorAreaFactorB)
+{
+    (void)maxNumMonitors; (void)maxMonitorAreaFactorA; (void)maxMonitorAreaFactorB;
+
+    DispClientContext* context = disp;
+    if (!context || !context->custom)
+        return CHANNEL_RC_OK;
+
+    redeep_session_t* session = (redeep_session_t*)context->custom;
+    if (session && !session->resize_supported)
+    {
+        session->resize_supported = TRUE;
+        if (session->callbacks.on_resize_supported && session->callback_ctx)
+            session->callbacks.on_resize_supported(session->callback_ctx, true);
+    }
+    return CHANNEL_RC_OK;
+}
+
+/* --------------------------------------------------------------------------- */
 /* Channel handlers                                                             */
 /* --------------------------------------------------------------------------- */
 
@@ -285,6 +314,19 @@ static void redeep_on_channel_connected(void* context, const ChannelConnectedEve
 {
     if (!e)
         return;
+
+    redeep_session_t* session = REDEEP_FROM_CONTEXT((rdpContext*)context);
+
+    if (session && strcmp(e->name, DISP_DVC_CHANNEL_NAME) == 0)
+    {
+        DispClientContext* disp = (DispClientContext*)e->pInterface;
+        if (disp)
+        {
+            session->disp = disp;
+            disp->custom = session;
+            disp->DisplayControlCaps = redeep_disp_caps;
+        }
+    }
 
     /* Default: init the graphics pipeline and handle any client-common
        channel logic (e.g. rdpgfx). */
@@ -295,6 +337,23 @@ static void redeep_on_channel_disconnected(void* context, const ChannelDisconnec
 {
     if (!e)
         return;
+
+    redeep_session_t* session = REDEEP_FROM_CONTEXT((rdpContext*)context);
+
+    if (session && strcmp(e->name, DISP_DVC_CHANNEL_NAME) == 0)
+    {
+        DispClientContext* disp = (DispClientContext*)e->pInterface;
+        if (disp)
+            disp->custom = nullptr;
+        session->disp = nullptr;
+        if (session->resize_supported)
+        {
+            session->resize_supported = FALSE;
+            if (session->callbacks.on_resize_supported && session->callback_ctx)
+                session->callbacks.on_resize_supported(session->callback_ctx, false);
+        }
+    }
+
     freerdp_client_OnChannelDisconnectedEventHandler(context, e);
 }
 
@@ -629,6 +688,11 @@ redeep_session_t* redeep_session_create(const redeep_config_t* config)
     if (!freerdp_settings_set_bool(settings, FreeRDP_SupportDisplayControl, TRUE))
         goto fail;
 
+    /* Allow the host to signal dynamic framebuffer resizing via the display
+       control channel. */
+    if (!freerdp_settings_set_bool(settings, FreeRDP_DynamicResolutionUpdate, TRUE))
+        goto fail;
+
     if (config->fullscreen)
     {
         if (!freerdp_settings_set_bool(settings, FreeRDP_Fullscreen, TRUE))
@@ -896,5 +960,37 @@ bool redeep_session_resize(redeep_session_t* session, uint32_t width, uint32_t h
     session->has_pending_resize = FALSE;
 
     return TRUE;
+}
+
+
+bool redeep_session_resize_to(redeep_session_t* session, uint32_t width, uint32_t height)
+{
+    if (!session || !session->instance || !session->instance->context)
+        return FALSE;
+
+    /* Client-initiated resize is only meaningful when the host supports it. */
+    DispClientContext* disp = session->disp;
+    if (!disp || !session->resize_supported || !disp->SendMonitorLayout)
+        return FALSE;
+
+    if (width < 2 || height < 2)
+        return FALSE;
+
+    rdpSettings* settings = session->instance->context->settings;
+
+    DISPLAY_CONTROL_MONITOR_LAYOUT layout = WINPR_C_ARRAY_INIT;
+    layout.Flags = DISPLAY_CONTROL_MONITOR_PRIMARY;
+    layout.Left = 0;
+    layout.Top = 0;
+    layout.Width = width;
+    layout.Height = height;
+    layout.Orientation = freerdp_settings_get_uint16(settings, FreeRDP_DesktopOrientation);
+    layout.DesktopScaleFactor = freerdp_settings_get_uint32(settings, FreeRDP_DesktopScaleFactor);
+    layout.DeviceScaleFactor = freerdp_settings_get_uint32(settings, FreeRDP_DeviceScaleFactor);
+
+    /* The server responds with a desktop-resize event, delivered via the
+       on_desktop_resize callback — the framebuffer is resized there. */
+    UINT rc = disp->SendMonitorLayout(disp, 1, &layout);
+    return rc == CHANNEL_RC_OK;
 }
 

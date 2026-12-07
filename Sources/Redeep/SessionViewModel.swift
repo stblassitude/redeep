@@ -18,6 +18,8 @@ final class SessionViewModel: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var isConnected = false
     @Published var errorMessage: String?
+    /// Whether the host supports dynamic framebuffer resizing (resizable mode).
+    @Published private(set) var resizeSupported = false
 
     /// The underlying session, created by `connect()`. The view reads it to
     /// create the `RDPView` and wire rendering callbacks.
@@ -43,6 +45,9 @@ final class SessionViewModel: ObservableObject {
         }
         session.onLogOnError = { [weak self] data, type in
             self?.errorMessage = "Logon failed (error \(data), type \(type))."
+        }
+        session.onResizeSupported = { [weak self] supported in
+            self?.resizeSupported = supported
         }
 
         session.start(config: connection.config)

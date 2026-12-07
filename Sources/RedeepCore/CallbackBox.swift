@@ -81,3 +81,8 @@ func onLogonErrorTrampoline(_ ctx: UnsafeMutableRawPointer?, _ data: UInt32, _ t
     guard let box = box(ctx) else { return }
     DispatchQueue.main.async { box.session?.onLogOnError?(data, type) }
 }
+
+func onResizeSupportedTrampoline(_ ctx: UnsafeMutableRawPointer?, _ supported: Bool) {
+    guard let box = box(ctx) else { return }
+    DispatchQueue.main.async { box.session?.onResizeSupported?(supported) }
+}

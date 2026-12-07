@@ -79,6 +79,11 @@ typedef struct {
 
     /* Logon failure — called on authentication errors. */
     void (*on_logon_error)(void* ctx, uint32_t data, uint32_t type);
+
+    /* Host resize support changed: called when the server signals that it
+       supports dynamic framebuffer resizing (true), and again when the
+       display-control channel disconnects (false). */
+    void (*on_resize_supported)(void* ctx, bool supported);
 } redeep_callbacks_t;
 
 /* ------------------------------------------------------------------ */
@@ -148,6 +153,17 @@ bool redeep_session_get_dirty_rect(redeep_session_t* session, int32_t* x, int32_
 /* ------------------------------------------------------------------ */
 
 bool redeep_session_resize(redeep_session_t* session, uint32_t width, uint32_t height);
+
+/**
+ * Request the host to resize the desktop to the given size (client-initiated).
+ *
+ * Sends a Display Control monitor-layout request. The server responds with a
+ * desktop-resize event, which is delivered through the on_desktop_resize
+ * callback — the caller should NOT resize the framebuffer itself in response
+ * to this call. Returns false when the host does not support dynamic resize
+ * (or the display-control channel is unavailable).
+ */
+bool redeep_session_resize_to(redeep_session_t* session, uint32_t width, uint32_t height);
 
 #ifdef __cplusplus
 }

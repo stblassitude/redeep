@@ -6,6 +6,7 @@ import RedeepCore
 struct RedeepApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var connectionsStore = ConnectionsStore()
+    @StateObject private var scaleController = SessionScaleController()
 
     var body: some Scene {
         // The Connections window is the main scene — it opens at launch.
@@ -30,12 +31,32 @@ struct RedeepApp: App {
                 Button("New Session Window") {}
                     .disabled(true)
             }
+            // Window scaling commands — only meaningful when the frontmost
+            // session window is in scaling mode (the host does not support
+            // framebuffer resize, so the framebuffer is drawn scaled).
+            CommandGroup(after: .windowSize) {
+                Button("Reset Scale to 100%") {
+                    scaleController.resetTo100Percent()
+                }
+                .disabled(!scaleController.isScalingMode)
+
+                Button("Increase Scale") {
+                    scaleController.increaseScale()
+                }
+                .disabled(!scaleController.isScalingMode)
+
+                Button("Decrease Scale") {
+                    scaleController.decreaseScale()
+                }
+                .disabled(!scaleController.isScalingMode)
+            }
         }
 
         // Session windows open on demand when the user connects. Each request
         // carries a unique ID, so each connection opens its own window.
         WindowGroup("Session", id: "session", for: SessionRequest.self) { request in
             SessionView(request: request.wrappedValue)
+                .environmentObject(scaleController)
         }
         .windowResizability(.contentMinSize)
     }

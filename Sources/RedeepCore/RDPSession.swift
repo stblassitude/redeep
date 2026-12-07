@@ -31,6 +31,8 @@ public final class RDPSession: @unchecked Sendable {
     public var onRemoteCursorPosition: ((UInt32, UInt32) -> Void)?
     /// Logon error (data = code, type = error type).
     public var onLogOnError: ((UInt32, UInt32) -> Void)?
+    /// The host's framebuffer-resize support changed (true = supports resize).
+    public var onResizeSupported: ((Bool) -> Void)?
 
     public init() {}
 
@@ -94,6 +96,7 @@ public final class RDPSession: @unchecked Sendable {
         callbacks.on_certificate_verify = onCertificateVerifyTrampoline
         callbacks.on_state_change = onStateChangeTrampoline
         callbacks.on_logon_error = onLogonErrorTrampoline
+        callbacks.on_resize_supported = onResizeSupportedTrampoline
 
         let box = Unmanaged.passRetained(callbackBox)
         lock.lock()
@@ -224,6 +227,16 @@ public final class RDPSession: @unchecked Sendable {
     public func resize(width: UInt32, height: UInt32) -> Bool {
         guard let handle = currentHandle() else { return false }
         return redeep_session_resize(handle, width, height)
+    }
+
+    /// Request the host to resize the desktop (client-initiated).
+    ///
+    /// Sends a Display Control monitor-layout request; the server responds
+    /// with a desktop-resize event delivered through `onDesktopResized`.
+    /// Returns false when the host does not support dynamic resizing.
+    public func resizeTo(width: UInt32, height: UInt32) -> Bool {
+        guard let handle = currentHandle() else { return false }
+        return redeep_session_resize_to(handle, width, height)
     }
 
     /// Current desktop size (if connected).

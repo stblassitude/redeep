@@ -22,6 +22,7 @@ private struct SessionContent: View {
     let request: SessionRequest
     let dismissWindow: DismissWindowAction
 
+    @EnvironmentObject private var scaleController: SessionScaleController
     @StateObject private var viewModel: SessionViewModel
     @State private var rdpView: RDPView?
 
@@ -48,7 +49,10 @@ private struct SessionContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(WindowConfigurator(
             title: request.connection.displayName,
-            desktopSize: desktopSize
+            desktopSize: desktopSize,
+            isResizable: isResizable,
+            sessionProvider: { [viewModel] in viewModel.session },
+            scaleController: scaleController
         ))
         .onAppear {
             viewModel.connect()
@@ -82,12 +86,21 @@ private struct SessionContent: View {
         }
     }
 
-    /// The desktop size (in points) — the fixed resolution the framebuffer renders at.
+    /// The configured desktop size (in points). In scaling mode the framebuffer
+    /// is drawn at this size, scaled to the window; in resizable mode the host
+    /// changes the framebuffer size, which the host reports back.
     private var desktopSize: CGSize {
         CGSize(
             width: CGFloat(request.connection.desktopWidth),
             height: CGFloat(request.connection.desktopHeight)
         )
+    }
+
+    /// Whether the host supports dynamic framebuffer resizing — when true the
+    /// window is in resizable mode (the framebuffer follows the window),
+    /// otherwise it is in scaling mode (the framebuffer scales to the window).
+    private var isResizable: () -> Bool {
+        { [viewModel] in viewModel.resizeSupported }
     }
 
     /// The initial content size: the desktop at 1:1, scaled down to fit the
@@ -181,6 +194,12 @@ private struct FlippedRDPView: NSViewRepresentable {
 private struct WindowConfigurator: NSViewRepresentable {
     let title: String
     let desktopSize: CGSize
+    /// Whether the host supports dynamic framebuffer resizing (resizable mode).
+    let isResizable: () -> Bool
+    /// Supplies the current session (may be nil before it is created).
+    let sessionProvider: () -> RDPSession?
+    /// App-level controller that tracks this window for the Window menu.
+    let scaleController: SessionScaleController
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -188,15 +207,24 @@ private struct WindowConfigurator: NSViewRepresentable {
         let view = NSView()
         let title = self.title
         let desktopSize = self.desktopSize
+        let scaleController = self.scaleController
         let coordinator = context.coordinator
+        coordinator.sessionProvider = sessionProvider
+        coordinator.isResizable = isResizable
         DispatchQueue.main.async {
             guard let window = view.window, !coordinator.didConfigure else { return }
             coordinator.didConfigure = true
+            coordinator.window = window
             window.title = title
-            // The RDP resolution is fixed — keep the CONTENT size at the
-            // desktop's aspect ratio while the user resizes. The outside size
-            // is content + chrome; the ratio applies to the content area only.
-            window.contentAspectRatio = Self.reducedAspectRatio(desktopSize)
+            // The window-scaling commands (reset/increase/decrease) target
+            // this window through the app-level controller.
+            let target = SessionScaleTarget(window: window, desktopSize: desktopSize)
+            target.resizeSupported = coordinator.isResizable()
+            scaleController.register(window: window, target: target)
+            coordinator.scaleTarget = target
+            // Forward window resizes to the host in resizable mode.
+            coordinator.observeWindowResize(window)
+            Self.applyAspectRatio(window: window, desktopSize: desktopSize, resizable: coordinator.isResizable())
             // Open at 1:1 (desktop size), scaled down to fit the screen it will
             // appear on. Applied once, after the window exists — this overrides
             // the stale window frame SwiftUI restores from the plist.
@@ -206,14 +234,65 @@ private struct WindowConfigurator: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        // Re-apply on every layout pass so the title and the content-size
-        // aspect ratio survive SwiftUI's re-layouts.
-        nsView.window?.title = title
-        nsView.window?.contentAspectRatio = Self.reducedAspectRatio(desktopSize)
+        // Re-apply on every layout pass so the title, the content-size aspect
+        // ratio and the scale target's resize flag survive SwiftUI's re-layouts.
+        guard let window = nsView.window else { return }
+        window.title = title
+        Self.applyAspectRatio(window: window, desktopSize: desktopSize, resizable: isResizable())
+        context.coordinator.scaleTarget?.resizeSupported = isResizable()
     }
 
+    @MainActor
     final class Coordinator {
         var didConfigure = false
+        weak var window: NSWindow?
+        weak var scaleTarget: SessionScaleTarget?
+        var sessionProvider: () -> RDPSession? = { nil }
+        var isResizable: () -> Bool = { false }
+        private var resizeObserver: NSObjectProtocol?
+        private var resizeWork: DispatchWorkItem?
+
+        /// Observe window resizes and forward them to the host (resizable mode),
+        /// debounced so a drag produces one request.
+        func observeWindowResize(_ window: NSWindow) {
+            resizeObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.didResizeNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    self?.scheduleResizeRequest()
+                }
+            }
+        }
+
+        private func scheduleResizeRequest() {
+            resizeWork?.cancel()
+            let work = DispatchWorkItem { [weak self] in self?.sendResizeRequest() }
+            resizeWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+        }
+
+        private func sendResizeRequest() {
+            guard let window = self.window, self.isResizable(), let session = self.sessionProvider() else { return }
+            let content = window.contentLayoutRect.size
+            let width = UInt32(max(2, Int(content.width.rounded())))
+            let height = UInt32(max(2, Int(content.height.rounded())))
+            _ = session.resizeTo(width: width, height: height)
+        }
+
+        isolated deinit {
+            if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+            resizeWork?.cancel()
+        }
+    }
+
+    /// Keep the CONTENT size at the desktop's aspect ratio in scaling mode —
+    /// the framebuffer is drawn scaled to the window, so the content area
+    /// keeps the desktop's ratio while the user resizes. In resizable mode the
+    /// window is free-form: the framebuffer follows the window's content size.
+    static func applyAspectRatio(window: NSWindow, desktopSize: CGSize, resizable: Bool) {
+        window.contentAspectRatio = resizable ? .zero : reducedAspectRatio(desktopSize)
     }
 
     /// The desktop size reduced to its simplest whole-number ratio, e.g.
