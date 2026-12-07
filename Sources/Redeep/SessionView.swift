@@ -2,12 +2,34 @@ import SwiftUI
 import AppKit
 import RedeepCore
 
-/// The session view: the RDP framebuffer plus a small toolbar.
+/// The session window: the RDP framebuffer plus a small toolbar.
 struct SessionView: View {
-    let session: RDPSession?
-    @ObservedObject var viewModel: ContentViewModel
+    @Environment(\.dismissWindow) private var dismissWindow
 
+    let request: SessionRequest?
+
+    var body: some View {
+        if let request = request {
+            SessionContent(request: request, dismissWindow: dismissWindow)
+        } else {
+            Text("No session")
+        }
+    }
+}
+
+/// The actual session window content (owns the view model and the RDP view).
+private struct SessionContent: View {
+    let request: SessionRequest
+    let dismissWindow: DismissWindowAction
+
+    @StateObject private var viewModel: SessionViewModel
     @State private var rdpView: RDPView?
+
+    init(request: SessionRequest, dismissWindow: DismissWindowAction) {
+        self.request = request
+        self.dismissWindow = dismissWindow
+        _viewModel = StateObject(wrappedValue: SessionViewModel(connection: request.connection))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,17 +45,14 @@ struct SessionView: View {
                 }
 
                 if !viewModel.isConnected {
-                    VStack(spacing: 16) {
-                        ProgressView()
-                            .controlSize(.large)
-                        Text(viewModel.sessionState == .failed ? "Connection failed" : "Connecting…")
-                            .foregroundStyle(.secondary)
-                    }
+                    overlay
                 }
             }
             .background(Color.black)
         }
+        .frame(width: CGFloat(request.connection.desktopWidth), height: CGFloat(request.connection.desktopHeight))
         .onAppear {
+            viewModel.connect()
             setupView()
             // The view can appear already-connected: phase and isConnected are
             // set in the same synchronous block, so .onChange may not fire.
@@ -44,6 +63,7 @@ struct SessionView: View {
             }
         }
         .onDisappear {
+            viewModel.destroy()
             rdpView = nil
         }
         .onChange(of: viewModel.isConnected) { _, connected in
@@ -53,6 +73,12 @@ struct SessionView: View {
                 DispatchQueue.main.async { self.makeFirstResponder(rdpView) }
             } else {
                 rdpView.sessionDidDisconnect()
+            }
+        }
+        .onChange(of: viewModel.phase) { _, phase in
+            // User-initiated disconnect: close the window.
+            if phase == .disconnected {
+                dismissWindow()
             }
         }
     }
@@ -66,19 +92,18 @@ struct SessionView: View {
 
             Spacer()
 
-            Text(viewModel.config.hostname)
+            Text(request.connection.displayName)
                 .foregroundStyle(.secondary)
                 .font(.system(size: 13, design: .monospaced))
 
             Spacer()
 
-            Button("Disconnect") {
-                viewModel.disconnect()
-            }
-            .buttonStyle(.bordered)
-
-            Button("Back") {
-                viewModel.backToForm()
+            Button(viewModel.phase == .failed ? "Close" : "Disconnect") {
+                if viewModel.phase == .failed {
+                    dismissWindow()
+                } else {
+                    viewModel.disconnect()
+                }
             }
             .buttonStyle(.bordered)
         }
@@ -87,10 +112,32 @@ struct SessionView: View {
         .background(.bar)
     }
 
+    // MARK: - Overlay
+
+    private var overlay: some View {
+        VStack(spacing: 16) {
+            if viewModel.phase == .failed {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 44))
+                    .foregroundStyle(.red)
+
+                Text(viewModel.errorMessage ?? "Connection failed.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+                Text("Connecting…")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     // MARK: - Setup
 
     private func setupView() {
-        guard let session else { return }
+        guard let session = viewModel.session else { return }
         let view = RDPView(session: session)
         rdpView = view
 

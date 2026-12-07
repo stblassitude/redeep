@@ -5,17 +5,39 @@ import RedeepCore
 @main
 struct RedeepApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var connectionsStore = ConnectionsStore()
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .frame(minWidth: 900, minHeight: 600)
+        // The Connections window is the main scene — it opens at launch.
+        // A single-window scene: the Window menu lists it automatically and
+        // openWindow(id:) never creates a duplicate.
+        Window("Connections", id: "connections") {
+            ConnectionsView()
+                .environmentObject(connectionsStore)
         }
+        .defaultSize(width: 640, height: 480)
         .windowResizability(.contentMinSize)
-
-        Settings {
-            EmptyView()
+        .commands {
+            // The app has no settings — the Settings command stays visible
+            // but disabled.
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") {}
+                    .disabled(true)
+            }
+            // Session windows are opened by connecting — the default
+            // "New Session Window" command is not meaningful here.
+            CommandGroup(replacing: .newItem) {
+                Button("New Session Window") {}
+                    .disabled(true)
+            }
         }
+
+        // Session windows open on demand when the user connects. Each request
+        // carries a unique ID, so each connection opens its own window.
+        WindowGroup("Session", id: "session", for: SessionRequest.self) { request in
+            SessionView(request: request.wrappedValue)
+        }
+        .windowResizability(.contentSize)
     }
 }
 
@@ -30,6 +52,12 @@ struct RedeepApp: App {
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         activateApp()
+    }
+
+    /// Closing the last window (e.g. the Connections window) must not quit the
+    /// app — the user can reopen it from the Window menu.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        return false
     }
 }
 

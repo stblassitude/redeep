@@ -1,0 +1,148 @@
+import SwiftUI
+import RedeepCore
+
+/// The connection form: hostname, port, credentials, display options.
+///
+/// Used in the add/edit sheet of the Connections window. Produces a
+/// `SavedConnection` on save — the caller decides whether to add or update.
+struct ConnectionFormView: View {
+    /// The connection to edit, or an empty one for a new entry.
+    let initial: SavedConnection
+    let onSave: (SavedConnection) -> Void
+    let onCancel: () -> Void
+
+    @State private var hostname: String
+    @State private var port: String
+    @State private var username: String
+    @State private var password: String
+    @State private var domain: String
+    @State private var desktopWidth: String
+    @State private var desktopHeight: String
+    @State private var acceptAllCerts: Bool
+
+    @State private var errorMessage: String?
+
+    @FocusState private var hostnameFocused: Bool
+
+    init(initial: SavedConnection, onSave: @escaping (SavedConnection) -> Void, onCancel: @escaping () -> Void) {
+        self.initial = initial
+        self.onSave = onSave
+        self.onCancel = onCancel
+        _hostname = State(initialValue: initial.hostname)
+        _port = State(initialValue: String(initial.port))
+        _username = State(initialValue: initial.username)
+        _password = State(initialValue: initial.password)
+        _domain = State(initialValue: initial.domain)
+        _desktopWidth = State(initialValue: String(initial.desktopWidth))
+        _desktopHeight = State(initialValue: String(initial.desktopHeight))
+        _acceptAllCerts = State(initialValue: initial.acceptAllCertificates)
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(initial.hostname.isEmpty ? "Add Connection" : "Edit Connection")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Host")
+                            .frame(width: 80, alignment: .leading)
+                            .foregroundStyle(.secondary)
+                        TextField("192.168.1.10", text: $hostname)
+                            .textFieldStyle(.roundedBorder)
+                            .focused($hostnameFocused)
+                    }
+                    fieldRow("Port", text: $port, placeholder: "3389")
+                    Divider()
+                    fieldRow("Username", text: $username, placeholder: "Administrator")
+                    fieldRow("Password", text: $password, placeholder: "••••••", secure: true)
+                    fieldRow("Domain", text: $domain, placeholder: "WORKGROUP")
+                }
+            }
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        fieldRow("Width", text: $desktopWidth, placeholder: "1280")
+                        fieldRow("Height", text: $desktopHeight, placeholder: "800")
+                    }
+                    Toggle("Accept server certificates", isOn: $acceptAllCerts)
+                        .toggleStyle(.checkbox)
+                }
+            }
+
+            if let error = errorMessage {
+                Text(error)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel") {
+                    onCancel()
+                }
+                .buttonStyle(.bordered)
+
+                Button("Save") {
+                    save()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(28)
+        .frame(width: 480)
+        .onAppear {
+            // Focus the hostname field so the user can type immediately.
+            hostnameFocused = true
+        }
+    }
+
+    private func save() {
+        let trimmedHostname = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedHostname.isEmpty else {
+            errorMessage = "Please enter a hostname."
+            return
+        }
+
+        let portValue = clampedInt(port, defaultValue: 3389, minimum: 1, maximum: 65535)
+        let widthValue = clampedInt(desktopWidth, defaultValue: 1280, minimum: 16, maximum: 16384)
+        let heightValue = clampedInt(desktopHeight, defaultValue: 800, minimum: 16, maximum: 16384)
+
+        let connection = SavedConnection(
+            id: initial.id,
+            hostname: trimmedHostname,
+            port: portValue,
+            username: username,
+            password: password,
+            domain: domain,
+            desktopWidth: widthValue,
+            desktopHeight: heightValue,
+            acceptAllCertificates: acceptAllCerts
+        )
+        onSave(connection)
+    }
+
+    private func clampedInt(_ value: String, defaultValue: Int, minimum: Int, maximum: Int) -> Int {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let parsed = Int(trimmed) else { return defaultValue }
+        return min(max(parsed, minimum), maximum)
+    }
+
+    private func fieldRow(_ label: String, text: Binding<String>, placeholder: String, secure: Bool = false) -> some View {
+        HStack {
+            Text(label)
+                .frame(width: 80, alignment: .leading)
+                .foregroundStyle(.secondary)
+            if secure {
+                SecureField(placeholder, text: text)
+                    .textFieldStyle(.roundedBorder)
+            } else {
+                TextField(placeholder, text: text)
+                    .textFieldStyle(.roundedBorder)
+            }
+        }
+    }
+}
