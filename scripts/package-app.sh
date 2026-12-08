@@ -65,9 +65,32 @@ otool -L "$MACOS_DIR/$APP_NAME" | tail -n +2 | awk '{print $1}' | while read -r 
   fi
 done
 # Make sure the vendored dylibs are located from inside the bundle.
+# The dylibs copied from Homebrew also declare absolute dependencies on each
+# other (e.g. libssl -> /opt/homebrew/.../libcrypto.4.dylib). Those must be
+# rewritten too, otherwise dyld loads the build machine's Homebrew copy —
+# which fails library validation (different Team ID) on hardened-runtime
+# builds and is simply missing on machines without Homebrew.
 for dylib in "$FRAMEWORKS_DIR"/*.dylib; do
   [ -f "$dylib" ] || continue
-  install_name_tool -id "@rpath/$(basename "$dylib")" "$dylib" 2>/dev/null || true
+  chmod u+w "$dylib"
+  install_name_tool -id "@rpath/$(basename "$dylib")" "$dylib"
+  otool -L "$dylib" | tail -n +2 | awk '{print $1}' | while read -r dep; do
+    base="$(basename "$dep")"
+    if [ -f "$FRAMEWORKS_DIR/$base" ]; then
+      install_name_tool -change "$dep" "@loader_path/$base" "$dylib"
+    fi
+  done
+done
+
+# Sanity check: no binary in the bundle may still reference absolute
+# build-machine paths (/opt/homebrew, /usr/local, ...).
+for bin in "$MACOS_DIR/$APP_NAME" "$FRAMEWORKS_DIR"/*.dylib; do
+  [ -f "$bin" ] || continue
+  if otool -L "$bin" | awk '{print $1}' | grep -Eq '^/(opt/homebrew|usr/local)/'; then
+    echo "ERROR: $bin still references an absolute Homebrew path:" >&2
+    otool -L "$bin" | grep -E '^[[:space:]]*/(opt/homebrew|usr/local)/' >&2
+    exit 1
+  fi
 done
 
 # 6. Ad-hoc codesign (so the bundle opens without Gatekeeper warnings) ---------

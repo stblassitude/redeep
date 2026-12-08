@@ -42,3 +42,12 @@ jobs:
           done
           codesign --verify --strict --verbose=2 Redeep.app
           otool -L Redeep.app/Contents/MacOS/Redeep | grep -q '@rpath/libssl'
+          # No binary in the bundle may reference absolute build-machine paths,
+          # or the app fails to launch on user machines (dyld library validation).
+          for bin in Redeep.app/Contents/MacOS/Redeep Redeep.app/Contents/Frameworks/*.dylib; do
+            if otool -L "$bin" | grep -Eq '^[[:space:]]*/(opt/homebrew|usr/local)/'; then
+              echo "ERROR: $bin references an absolute Homebrew path:"
+              otool -L "$bin"
+              exit 1
+            fi
+          done
