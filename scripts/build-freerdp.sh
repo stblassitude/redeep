@@ -76,38 +76,39 @@ cp "$BUILD_DIR/client/common/libfreerdp-client3.a" "$VENDOR/lib/"
 
 # OpenSSL, jansson and uriparser are vendored as dynamic libraries and
 # bundled in the app's Frameworks directory at packaging time.
-OPENSSL_LIBDIR="$(pkg-config --variable=libdir openssl 2>/dev/null)"
+OPENSSL_LIBDIR="$(pkg-config --variable=libdir openssl 2>/dev/null || true)"
 if [ -z "$OPENSSL_LIBDIR" ]; then
   OPENSSL_LIBDIR="/opt/homebrew/opt/openssl@4/lib"
 fi
 for lib in libssl.4.dylib libcrypto.4.dylib; do
   if [ -f "$OPENSSL_LIBDIR/$lib" ]; then
-    cp -L "$OPENSSL_LIBDIR/$lib" "$VENDOR/lib/"
+    cp -Lf "$OPENSSL_LIBDIR/$lib" "$VENDOR/lib/"
   fi
 done
 ln -sf libssl.4.dylib "$VENDOR/lib/libssl.dylib"
 ln -sf libcrypto.4.dylib "$VENDOR/lib/libcrypto.dylib"
 
-JANSSON_LIBDIR="$(pkg-config --variable=libdir jansson 2>/dev/null)"
+JANSSON_LIBDIR="$(pkg-config --variable=libdir jansson 2>/dev/null || true)"
 if [ -z "$JANSSON_LIBDIR" ]; then
   JANSSON_LIBDIR="/opt/homebrew/opt/jansson/lib"
 fi
 if [ -f "$JANSSON_LIBDIR/libjansson.4.dylib" ]; then
-  cp -L "$JANSSON_LIBDIR/libjansson.4.dylib" "$VENDOR/lib/"
+  cp -Lf "$JANSSON_LIBDIR/libjansson.4.dylib" "$VENDOR/lib/"
   ln -sf libjansson.4.dylib "$VENDOR/lib/libjansson.dylib"
 fi
 
-URIPARSER_LIBDIR="$(pkg-config --variable=libdir uriparser 2>/dev/null)"
+# NOTE: the pkg-config name is "liburiparser" (liburiparser.pc), not "uriparser".
+URIPARSER_LIBDIR="$(pkg-config --variable=libdir liburiparser 2>/dev/null || true)"
 if [ -z "$URIPARSER_LIBDIR" ]; then
   URIPARSER_LIBDIR="/opt/homebrew/opt/uriparser/lib"
 fi
 if [ -f "$URIPARSER_LIBDIR/liburiparser.1.dylib" ]; then
-  cp -L "$URIPARSER_LIBDIR/liburiparser.1.dylib" "$VENDOR/lib/liburiparser.1.dylib"
+  cp -Lf "$URIPARSER_LIBDIR/liburiparser.1.dylib" "$VENDOR/lib/liburiparser.1.dylib"
   ln -sf liburiparser.1.dylib "$VENDOR/lib/liburiparser.dylib"
 fi
 
 # openssl headers are needed by freerdp/crypto (installed next to vendor headers)
-OPENSSL_INCLUDE="$(pkg-config --variable=includedir openssl 2>/dev/null)"
+OPENSSL_INCLUDE="$(pkg-config --variable=includedir openssl 2>/dev/null || true)"
 if [ -z "$OPENSSL_INCLUDE" ]; then
   OPENSSL_INCLUDE="/opt/homebrew/opt/openssl@4/include"
 fi
