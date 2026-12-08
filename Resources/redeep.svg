@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Redeep</title>
+  <desc>Two nested desktop screens with an inward-pointing connection arrow.</desc>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#101C36"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="190" y="106" width="214" height="158" rx="24" stroke="#438BFF" stroke-width="26"/>
+    <path d="M297 264v29m-36 0h72" stroke="#438BFF" stroke-width="26"/>
+  </g>
+  <rect x="91" y="204" width="232" height="166" rx="26" fill="#101C36" stroke="#101C36" stroke-width="48"/>
+  <g fill="none" stroke="#62E8D5" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="91" y="204" width="232" height="166" rx="26"/>
+    <path d="M207 370v35m-47 0h94"/>
+    <path d="M157 318l87-67m-49 0h49v49"/>
+  </g>
+</svg>

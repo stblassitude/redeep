@@ -34,6 +34,7 @@ jobs:
       - name: Verify app bundle
         run: |
           test -x Redeep.app/Contents/MacOS/Redeep
+          test -f Redeep.app/Contents/Resources/AppIcon.icns
           plutil -extract CFBundleIdentifier raw Redeep.app/Contents/Info.plist | grep -x com.stblassitude.redeep
           plutil -extract LSMinimumSystemVersion raw Redeep.app/Contents/Info.plist
           for dylib in liburiparser.1.dylib libssl.4.dylib libcrypto.4.dylib libjansson.4.dylib; do

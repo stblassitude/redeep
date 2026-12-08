@@ -89,8 +89,12 @@ open Redeep.app
 ```
 
 This builds a release binary, assembles `Redeep.app` (executable + vendored
-dylibs in `Contents/Frameworks/` + Info.plist), fixes the rpath, and ad-hoc
-codesigns the bundle.
+dylibs in `Contents/Frameworks/` + Info.plist + app icon), fixes the rpath,
+and ad-hoc codesigns the bundle.
+
+The app icon is generated from `Resources/redeep.svg` — after editing the SVG,
+regenerate `Resources/AppIcon.icns` with `scripts/make-icon.sh`
+(requires `brew install librsvg`).
 
 ## Architecture
 

@@ -35,8 +35,10 @@ for dylib in liburiparser.1.dylib libssl.4.dylib libcrypto.4.dylib libjansson.4.
   fi
 done
 
-# 4. Info.plist -----------------------------------------------------------------
+# 4. Info.plist and icon ---------------------------------------------------------
 cp "$REPO_ROOT/scripts/Info.plist" "$CONTENTS/Info.plist"
+mkdir -p "$CONTENTS/Resources"
+cp "$REPO_ROOT/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
 
 # 5. Fix rpaths -----------------------------------------------------------------
 #    Point the executable at its own Frameworks directory.
