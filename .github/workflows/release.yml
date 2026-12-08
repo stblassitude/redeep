@@ -8,17 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  check-version:
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-      - name: Tag matches Info.plist version
-        run: |
-          version=$(plutil -extract CFBundleShortVersionString raw scripts/Info.plist)
-          test "${GITHUB_REF_NAME#v}" = "$version" || { echo "tag $GITHUB_REF_NAME != version $version"; exit 1; }
-
   macos:
-    needs: check-version
     runs-on: macos-26
     env:
       MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
@@ -55,6 +45,7 @@ jobs:
       - name: Package and sign
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          REDEEP_VERSION: ${{ github.ref_name }}
         run: |
           scripts/package-app.sh
           if [ -n "$MACOS_CERT_P12_BASE64" ]; then

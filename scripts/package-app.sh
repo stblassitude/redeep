@@ -11,6 +11,17 @@ CONTENTS="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 FRAMEWORKS_DIR="$CONTENTS/Frameworks"
 
+# 0. Version -------------------------------------------------------------------
+#    Prefer REDEEP_VERSION (set by the release workflow from the Git tag),
+#    then the most recent annotated/lightweight tag, then the value currently
+#    in scripts/Info.plist (local builds without tags).
+VERSION="${REDEEP_VERSION:-$(git -C "$REPO_ROOT" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)}"
+VERSION="${VERSION#v}"
+if [ -z "$VERSION" ]; then
+  VERSION="$(plutil -extract CFBundleShortVersionString raw "$REPO_ROOT/scripts/Info.plist" 2>/dev/null || echo "0.0.0")"
+fi
+echo "==> Version: $VERSION"
+
 # 1. Build (release) -----------------------------------------------------------
 echo "==> Building $APP_NAME (release)"
 swift build -c release
@@ -37,6 +48,8 @@ done
 
 # 4. Info.plist and icon ---------------------------------------------------------
 cp "$REPO_ROOT/scripts/Info.plist" "$CONTENTS/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$CONTENTS/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$CONTENTS/Info.plist"
 mkdir -p "$CONTENTS/Resources"
 cp "$REPO_ROOT/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
 
