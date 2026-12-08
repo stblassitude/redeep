@@ -25,6 +25,9 @@ final class SessionViewModel: ObservableObject {
     /// create the `RDPView` and wire rendering callbacks.
     private(set) var session: RDPSession?
 
+    /// The pasteboard ↔ session bridge, created by `connect()`.
+    private var clipboardBridge: ClipboardBridge?
+
     init(connection: SavedConnection) {
         self.connection = connection
     }
@@ -50,11 +53,27 @@ final class SessionViewModel: ObservableObject {
             self?.resizeSupported = supported
         }
 
+        // Clipboard redirection: the bridge observes the pasteboard and pushes
+        // the text to the session, and writes server-sent text to the pasteboard.
+        let bridge = ClipboardBridge(session: session)
+        clipboardBridge = bridge
+        session.onClipboardReceived = { [weak bridge] formatId, data in
+            bridge?.handleServerText(formatId: formatId, data: data)
+        }
+        session.onClipboardCleared = { [weak bridge] in
+            bridge?.handleServerCleared()
+        }
+        bridge.start()
+
         session.start(config: connection.config)
     }
 
     /// Tear down the session. Safe to call from any thread.
     func destroy() {
+        // Remove the pasteboard subscription before tearing down the session so
+        // no more setClipboardText calls race the worker thread's cleanup.
+        clipboardBridge?.stop()
+        clipboardBridge = nil
         session?.destroy()
         session = nil
     }

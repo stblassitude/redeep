@@ -27,11 +27,19 @@ Windows (or other RDP) desktop over the network, renders the session into an
     keeps the desktop's aspect ratio. The Window menu gains "Reset Scale to
     100%" (grows/shrinks the window to 100% scale, only when that fits the
     screen) and "Increase Scale" / "Decrease Scale" (±10%).
+  - The window supports the system fullscreen toggle (⌃⌘F) — going fullscreen is
+    just a window resize, so it behaves like any other resize (host-driven
+    framebuffer resize or aspect-ratio scaling, depending on the host).
 - Software GDI rendering with the rdpgfx graphics pipeline
 - Mouse: move, left/right/middle button, scroll wheel (vertical + horizontal)
-- Keyboard: full scancode mapping (macOS key codes → RDP scancodes), modifier tracking
+- Keyboard: full scancode mapping (macOS key codes → RDP scancodes), modifier tracking.
+  Ctrl+Alt+Del works via Fn-Control-Option-Delete (Fn is not exposed to macOS apps, so
+  Fn-Delete yields the extended Delete key the host expects)
 - Remote cursor rendering
 - Desktop resize handling
+- Clipboard redirection (text): the local pasteboard is advertised to the host and
+  the host's clipboard text is written back to the local pasteboard — both
+  directions, both via the cliprdr channel
 - Certificate acceptance toggle (accept any server certificate, or reject)
 - Auto-logon with stored credentials
 
@@ -39,10 +47,8 @@ Windows (or other RDP) desktop over the network, renders the session into an
 
 - **No interactive auth prompt.** Credentials are taken from the saved connection.
   If the server rejects them, the connection fails.
-- **No clipboard redirection UI** (the cliprdr channel is linked but not wired to the pasteboard).
 - **No multi-monitor / display-control layouts.** Single fullscreen-ish view.
-- **No fullscreen/window lifecycle management** (the window is a normal SwiftUI window).
-- Keyboard shortcuts are not forwarded (e.g. Ctrl+Alt+Del is not implemented).
+- macOS system/app-level shortcuts (e.g. Cmd+C, Cmd+Q, Cmd+Tab) are intercepted locally and are not forwarded. Only plain modifier+key combinations are forwarded — Ctrl+Alt+Del works via Fn-Control-Option-Delete.
 - The connection runs on a single background thread; there is no reconnect/retry UI.
 
 ## Requirements

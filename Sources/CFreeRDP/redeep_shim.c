@@ -14,6 +14,7 @@
 #include <freerdp/client.h>
 #include <freerdp/client/cmdline.h>
 #include <freerdp/client/disp.h>
+#include <freerdp/client/cliprdr.h>
 #include <freerdp/freerdp.h>
 #include <freerdp/event.h>
 #include <freerdp/gdi/gdi.h>
@@ -67,6 +68,15 @@ struct redeep_session
     /* Display Control channel — the host's dynamic-resize support. */
     DispClientContext* disp;
     volatile BOOL           resize_supported;
+
+    /* Clipboard channel — the cliprdr channel interface (set when the
+       server opens it) and the local clipboard text advertised to the host. */
+    CliprdrClientContext* cliprdr;
+    volatile BOOL         clipboard_channel_open;
+    CRITICAL_SECTION      clipboard_lock;
+    char*                 local_clipboard_text;    /* UTF-8, owned by the session */
+    uint32_t              local_clipboard_text_size;
+    uint32_t              clipboard_requested_format_id; /* format we asked the server for */
 };
 
 static redeep_session_t* REDEEP_FROM_INSTANCE(freerdp* instance)
@@ -307,6 +317,252 @@ static UINT redeep_disp_caps(DispClientContext* disp, UINT32 maxNumMonitors,
 }
 
 /* --------------------------------------------------------------------------- */
+/* Clipboard (cliprdr)                                                         */
+/* --------------------------------------------------------------------------- */
+
+#define REDEEP_CF_TEXT          1u
+#define REDEEP_CF_OEMTEXT       7u
+#define REDEEP_CF_UNICODETEXT   13u
+
+/* Send the local clipboard advertisement (CB_FORMAT_LIST) to the host. The
+   advertisement is just the set of formats we offer — the data itself is sent
+   in response to the host's request. */
+static void redeep_clipboard_send_advertisement(redeep_session_t* session)
+{
+    if (!session || !session->cliprdr || !session->clipboard_channel_open)
+        return;
+
+    BOOL has_text = FALSE;
+    EnterCriticalSection(&session->clipboard_lock);
+    has_text = session->local_clipboard_text && session->local_clipboard_text_size > 0;
+    LeaveCriticalSection(&session->clipboard_lock);
+
+    CLIPRDR_FORMAT formats[1] = WINPR_C_ARRAY_INIT;
+    CLIPRDR_FORMAT_LIST formatList = WINPR_C_ARRAY_INIT;
+    formatList.common.msgType = CB_FORMAT_LIST;
+    formatList.common.msgFlags = 0;
+    formatList.common.dataLen = 0;
+
+    if (has_text)
+    {
+        formats[0].formatId = REDEEP_CF_UNICODETEXT;
+        formats[0].formatName = nullptr;
+        formatList.numFormats = 1;
+        formatList.formats = formats;
+    }
+
+    (void)session->cliprdr->ClientFormatList(session->cliprdr, &formatList);
+}
+
+/* Ask the host for the data of the given format. */
+static void redeep_clipboard_request_data(redeep_session_t* session, uint32_t formatId)
+{
+    if (!session || !session->cliprdr || !session->clipboard_channel_open)
+        return;
+
+    session->clipboard_requested_format_id = formatId;
+
+    CLIPRDR_FORMAT_DATA_REQUEST request = WINPR_C_ARRAY_INIT;
+    request.common.msgType = CB_FORMAT_DATA_REQUEST;
+    request.common.msgFlags = 0;
+    request.requestedFormatId = formatId;
+
+    (void)session->cliprdr->ClientFormatDataRequest(session->cliprdr, &request);
+}
+
+static UINT redeep_clipboard_monitor_ready(CliprdrClientContext* cliprdr,
+                                           const CLIPRDR_MONITOR_READY* monitorReady)
+{
+    (void)monitorReady;
+    if (!cliprdr)
+        return CHANNEL_RC_OK;
+
+    redeep_session_t* session = (redeep_session_t*)cliprdr->custom;
+    if (!session)
+        return CHANNEL_RC_OK;
+
+    /* Advertise capabilities: version 2, no flags (standard formats only — no
+       long format names, no file clip). */
+    CLIPRDR_GENERAL_CAPABILITY_SET generalCapabilitySet = WINPR_C_ARRAY_INIT;
+    CLIPRDR_CAPABILITIES capabilities = WINPR_C_ARRAY_INIT;
+    capabilities.cCapabilitiesSets = 1;
+    capabilities.capabilitySets = (CLIPRDR_CAPABILITY_SET*)&generalCapabilitySet;
+    generalCapabilitySet.capabilitySetType = CB_CAPSTYPE_GENERAL;
+    generalCapabilitySet.capabilitySetLength = 12;
+    generalCapabilitySet.version = CB_CAPS_VERSION_2;
+    generalCapabilitySet.generalFlags = 0;
+
+    (void)cliprdr->ClientCapabilities(cliprdr, &capabilities);
+    redeep_clipboard_send_advertisement(session);
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_capabilities(CliprdrClientContext* cliprdr,
+                                                 const CLIPRDR_CAPABILITIES* capabilities)
+{
+    (void)cliprdr; (void)capabilities;
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_format_list(CliprdrClientContext* cliprdr,
+                                                const CLIPRDR_FORMAT_LIST* formatList)
+{
+    if (!cliprdr)
+        return CHANNEL_RC_OK;
+
+    redeep_session_t* session = (redeep_session_t*)cliprdr->custom;
+    if (!session)
+        return CHANNEL_RC_OK;
+
+    /* Acknowledge the server's list. */
+    CLIPRDR_FORMAT_LIST_RESPONSE response = WINPR_C_ARRAY_INIT;
+    response.common.msgType = CB_FORMAT_LIST_RESPONSE;
+    response.common.msgFlags = CB_RESPONSE_OK;
+    response.common.dataLen = 0;
+    (void)cliprdr->ClientFormatListResponse(cliprdr, &response);
+
+    if (!formatList || formatList->numFormats == 0)
+    {
+        /* The server cleared its clipboard. */
+        if (session->callbacks.on_clipboard_cleared && session->callback_ctx)
+            session->callbacks.on_clipboard_cleared(session->callback_ctx);
+        return CHANNEL_RC_OK;
+    }
+
+    /* Prefer CF_UNICODETEXT, then CF_TEXT, then CF_OEMTEXT. */
+    uint32_t best = 0;
+    uint32_t fallback = 0;
+    for (uint32_t i = 0; i < formatList->numFormats; i++)
+    {
+        const uint32_t id = formatList->formats[i].formatId;
+        if (id == REDEEP_CF_UNICODETEXT)
+        {
+            best = REDEEP_CF_UNICODETEXT;
+            break;
+        }
+        if (id == REDEEP_CF_TEXT || id == REDEEP_CF_OEMTEXT)
+            fallback = id;
+    }
+    if (best == 0)
+        best = fallback;
+
+    if (best == 0)
+        return CHANNEL_RC_OK;
+
+    redeep_clipboard_request_data(session, best);
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_format_list_response(CliprdrClientContext* cliprdr,
+                                                         const CLIPRDR_FORMAT_LIST_RESPONSE* formatListResponse)
+{
+    (void)cliprdr; (void)formatListResponse;
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_lock_clipboard_data(CliprdrClientContext* cliprdr,
+                                                        const CLIPRDR_LOCK_CLIPBOARD_DATA* lockClipboardData)
+{
+    (void)cliprdr; (void)lockClipboardData;
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_unlock_clipboard_data(CliprdrClientContext* cliprdr,
+                                                          const CLIPRDR_UNLOCK_CLIPBOARD_DATA* unlockClipboardData)
+{
+    (void)cliprdr; (void)unlockClipboardData;
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_file_contents_request(CliprdrClientContext* cliprdr,
+                                                          const CLIPRDR_FILE_CONTENTS_REQUEST* fileContentsRequest)
+{
+    (void)cliprdr; (void)fileContentsRequest;
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_file_contents_response(CliprdrClientContext* cliprdr,
+                                                           const CLIPRDR_FILE_CONTENTS_RESPONSE* fileContentsResponse)
+{
+    (void)cliprdr; (void)fileContentsResponse;
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_format_data_request(CliprdrClientContext* cliprdr,
+                                                        const CLIPRDR_FORMAT_DATA_REQUEST* formatDataRequest)
+{
+    if (!cliprdr)
+        return CHANNEL_RC_OK;
+
+    redeep_session_t* session = (redeep_session_t*)cliprdr->custom;
+    if (!session)
+        return CHANNEL_RC_OK;
+
+    const uint32_t requested = formatDataRequest ? formatDataRequest->requestedFormatId : 0;
+
+    /* The local clipboard is advertised as CF_UNICODETEXT (UTF-16LE). */
+    const char* text = nullptr;
+    uint32_t text_size = 0;
+    EnterCriticalSection(&session->clipboard_lock);
+    text = session->local_clipboard_text;
+    text_size = session->local_clipboard_text_size;
+    LeaveCriticalSection(&session->clipboard_lock);
+
+    CLIPRDR_FORMAT_DATA_RESPONSE response = WINPR_C_ARRAY_INIT;
+    response.common.msgFlags = CB_RESPONSE_FAIL;
+    response.common.dataLen = 0;
+    response.requestedFormatData = nullptr;
+
+    if (text && text_size > 0 && requested == REDEEP_CF_UNICODETEXT)
+    {
+        size_t wide_char_count = 0;
+        WCHAR* wide = ConvertUtf8NToWCharAlloc(text, text_size, &wide_char_count);
+        if (wide)
+        {
+            /* UTF-16LE, terminated — the standard CF_UNICODETEXT convention. */
+            response.common.msgFlags = CB_RESPONSE_OK;
+            response.common.dataLen = (uint32_t)((wide_char_count + 1) * sizeof(WCHAR));
+            response.requestedFormatData = (const BYTE*)wide;
+
+            (void)cliprdr->ClientFormatDataResponse(cliprdr, &response);
+            free(wide);
+            return CHANNEL_RC_OK;
+        }
+    }
+
+    (void)cliprdr->ClientFormatDataResponse(cliprdr, &response);
+    return CHANNEL_RC_OK;
+}
+
+static UINT redeep_clipboard_server_format_data_response(CliprdrClientContext* cliprdr,
+                                                         const CLIPRDR_FORMAT_DATA_RESPONSE* formatDataResponse)
+{
+    if (!cliprdr)
+        return CHANNEL_RC_OK;
+
+    redeep_session_t* session = (redeep_session_t*)cliprdr->custom;
+    if (!session || !formatDataResponse)
+        return CHANNEL_RC_OK;
+
+    if (formatDataResponse->common.msgFlags & CB_RESPONSE_FAIL)
+        return CHANNEL_RC_OK;
+
+    const uint32_t size = formatDataResponse->common.dataLen;
+    if (size == 0 || !formatDataResponse->requestedFormatData)
+        return CHANNEL_RC_OK;
+
+    /* The data pointer is valid only during this call — the Swift side copies it. */
+    if (session->callbacks.on_clipboard_received && session->callback_ctx)
+    {
+        session->callbacks.on_clipboard_received(session->callback_ctx,
+                                                 session->clipboard_requested_format_id,
+                                                 formatDataResponse->requestedFormatData,
+                                                 size);
+    }
+    return CHANNEL_RC_OK;
+}
+
+/* --------------------------------------------------------------------------- */
 /* Channel handlers                                                             */
 /* --------------------------------------------------------------------------- */
 
@@ -325,6 +581,27 @@ static void redeep_on_channel_connected(void* context, const ChannelConnectedEve
             session->disp = disp;
             disp->custom = session;
             disp->DisplayControlCaps = redeep_disp_caps;
+        }
+    }
+
+    if (session && strcmp(e->name, CLIPRDR_CHANNEL_NAME) == 0)
+    {
+        CliprdrClientContext* cliprdr = (CliprdrClientContext*)e->pInterface;
+        if (cliprdr)
+        {
+            session->cliprdr = cliprdr;
+            session->clipboard_channel_open = TRUE;
+            cliprdr->custom = session;
+            cliprdr->MonitorReady = redeep_clipboard_monitor_ready;
+            cliprdr->ServerCapabilities = redeep_clipboard_server_capabilities;
+            cliprdr->ServerFormatList = redeep_clipboard_server_format_list;
+            cliprdr->ServerFormatListResponse = redeep_clipboard_server_format_list_response;
+            cliprdr->ServerLockClipboardData = redeep_clipboard_server_lock_clipboard_data;
+            cliprdr->ServerUnlockClipboardData = redeep_clipboard_server_unlock_clipboard_data;
+            cliprdr->ServerFormatDataRequest = redeep_clipboard_server_format_data_request;
+            cliprdr->ServerFormatDataResponse = redeep_clipboard_server_format_data_response;
+            cliprdr->ServerFileContentsRequest = redeep_clipboard_server_file_contents_request;
+            cliprdr->ServerFileContentsResponse = redeep_clipboard_server_file_contents_response;
         }
     }
 
@@ -352,6 +629,15 @@ static void redeep_on_channel_disconnected(void* context, const ChannelDisconnec
             if (session->callbacks.on_resize_supported && session->callback_ctx)
                 session->callbacks.on_resize_supported(session->callback_ctx, false);
         }
+    }
+
+    if (session && strcmp(e->name, CLIPRDR_CHANNEL_NAME) == 0)
+    {
+        CliprdrClientContext* cliprdr = (CliprdrClientContext*)e->pInterface;
+        if (cliprdr)
+            cliprdr->custom = nullptr;
+        session->cliprdr = nullptr;
+        session->clipboard_channel_open = FALSE;
     }
 
     freerdp_client_OnChannelDisconnectedEventHandler(context, e);
@@ -629,9 +915,17 @@ redeep_session_t* redeep_session_create(const redeep_config_t* config)
         return nullptr;
     }
 
+    InitializeCriticalSection(&session->clipboard_lock);
+    session->local_clipboard_text = nullptr;
+    session->local_clipboard_text_size = 0;
+    session->clipboard_requested_format_id = 0;
+    session->cliprdr = nullptr;
+    session->clipboard_channel_open = FALSE;
+
     freerdp* instance = context->instance;
     if (!instance)
     {
+        DeleteCriticalSection(&session->clipboard_lock);
         freerdp_client_context_free(context);
         return nullptr;
     }
@@ -640,6 +934,7 @@ redeep_session_t* redeep_session_create(const redeep_config_t* config)
     rdpSettings* settings = context->settings;
     if (!settings)
     {
+        DeleteCriticalSection(&session->clipboard_lock);
         freerdp_client_context_free(context);
         return nullptr;
     }
@@ -699,6 +994,12 @@ redeep_session_t* redeep_session_create(const redeep_config_t* config)
             goto fail;
     }
 
+    /* Clipboard redirection: the cliprdr channel is linked and enabled by
+       default. The Swift side owns the pasteboard; the shim advertises the
+       local text and delivers the host's clipboard text back to the app. */
+    if (!freerdp_settings_set_bool(settings, FreeRDP_RedirectClipboard, TRUE))
+        goto fail;
+
     /* The heartbeat/network-auto-detect/multitransport features require the
        rdpdr channel (disabled in our minimal build). Disable them so the
        addin loader doesn't try to load rdpdr. */
@@ -716,6 +1017,9 @@ fail:
         char* username = session->username_copy;
         char* password = session->password_copy;
         char* domain = session->domain_copy;
+        char* clipboard_text = session->local_clipboard_text;
+        DeleteCriticalSection(&session->clipboard_lock);
+        free(clipboard_text);
         freerdp_client_context_free(context);
         free(username);
         free(password);
@@ -734,12 +1038,16 @@ void redeep_session_free(redeep_session_t* session)
     char* username = session->username_copy;
     char* password = session->password_copy;
     char* domain = session->domain_copy;
+    char* clipboard_text = session->local_clipboard_text;
+
+    DeleteCriticalSection(&session->clipboard_lock);
 
     freerdp_client_context_free(&session->context.context);
 
     free(username);
     free(password);
     free(domain);
+    free(clipboard_text);
 }
 
 void redeep_session_set_callbacks(redeep_session_t* session,
@@ -992,5 +1300,46 @@ bool redeep_session_resize_to(redeep_session_t* session, uint32_t width, uint32_
        on_desktop_resize callback — the framebuffer is resized there. */
     UINT rc = disp->SendMonitorLayout(disp, 1, &layout);
     return rc == CHANNEL_RC_OK;
+}
+
+
+/* --------------------------------------------------------------------------- */
+/* Clipboard                                                                    */
+/* --------------------------------------------------------------------------- */
+
+void redeep_session_set_clipboard_text(redeep_session_t* session, const char* text, uint32_t size)
+{
+    if (!session)
+        return;
+
+    char* new_text = nullptr;
+    if (text && size > 0)
+    {
+        new_text = (char*)malloc(size);
+        if (new_text)
+            memcpy(new_text, text, size);
+    }
+
+    EnterCriticalSection(&session->clipboard_lock);
+    free(session->local_clipboard_text);
+    session->local_clipboard_text = new_text;
+    session->local_clipboard_text_size = new_text ? size : 0;
+    LeaveCriticalSection(&session->clipboard_lock);
+
+    redeep_clipboard_send_advertisement(session);
+}
+
+void redeep_session_clear_clipboard(redeep_session_t* session)
+{
+    if (!session)
+        return;
+
+    EnterCriticalSection(&session->clipboard_lock);
+    free(session->local_clipboard_text);
+    session->local_clipboard_text = nullptr;
+    session->local_clipboard_text_size = 0;
+    LeaveCriticalSection(&session->clipboard_lock);
+
+    redeep_clipboard_send_advertisement(session);
 }
 

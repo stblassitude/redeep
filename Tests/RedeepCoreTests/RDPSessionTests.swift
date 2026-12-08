@@ -64,6 +64,19 @@ final class RDPSessionTests: XCTestCase {
         XCTAssertTrue(gotFailed)
     }
 
+    func testClipboardTextSetAndClear() {
+        let session = RDPSession()
+        let config = RDPConnectionConfig(hostname: "192.0.2.1")
+        session.start(config: config)
+
+        // Safe at any point during the lifecycle — the advertisement is skipped
+        // when the cliprdr channel is not open. No live server required.
+        session.setClipboardText("hello clipboard")
+        session.clearClipboard()
+        session.setClipboardText("")
+        session.destroy()
+    }
+
     func testDoubleStartIsNoOp() {
         let session = RDPSession()
         let config = RDPConnectionConfig(hostname: "192.0.2.1")

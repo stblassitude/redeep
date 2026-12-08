@@ -86,3 +86,14 @@ func onResizeSupportedTrampoline(_ ctx: UnsafeMutableRawPointer?, _ supported: B
     guard let box = box(ctx) else { return }
     DispatchQueue.main.async { box.session?.onResizeSupported?(supported) }
 }
+
+func onClipboardReceivedTrampoline(_ ctx: UnsafeMutableRawPointer?, _ formatId: UInt32, _ data: UnsafePointer<UInt8>?, _ size: UInt32) {
+    guard let box = box(ctx), let data, size > 0 else { return }
+    let copy = Data(bytes: data, count: Int(size))
+    DispatchQueue.main.async { box.session?.onClipboardReceived?(formatId, copy) }
+}
+
+func onClipboardClearedTrampoline(_ ctx: UnsafeMutableRawPointer?) {
+    guard let box = box(ctx) else { return }
+    DispatchQueue.main.async { box.session?.onClipboardCleared?() }
+}

@@ -84,6 +84,14 @@ typedef struct {
        supports dynamic framebuffer resizing (true), and again when the
        display-control channel disconnects (false). */
     void (*on_resize_supported)(void* ctx, bool supported);
+
+    /* Clipboard: the server sent text data. format_id is the RDP format id
+       (e.g. CF_UNICODETEXT); data is raw format data in that format — decode it
+       on the app side. */
+    void (*on_clipboard_received)(void* ctx, uint32_t format_id, const uint8_t* data, uint32_t size);
+
+    /* Clipboard: the server cleared its clipboard (an empty format list). */
+    void (*on_clipboard_cleared)(void* ctx);
 } redeep_callbacks_t;
 
 /* ------------------------------------------------------------------ */
@@ -164,6 +172,23 @@ bool redeep_session_resize(redeep_session_t* session, uint32_t width, uint32_t h
  * (or the display-control channel is unavailable).
  */
 bool redeep_session_resize_to(redeep_session_t* session, uint32_t width, uint32_t height);
+
+/* ------------------------------------------------------------------ */
+/* Clipboard                                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Set the local clipboard text (UTF-8). Called by the app when the local
+ * pasteboard changes; the shim stores the text and advertises it to the host
+ * (a CF_UNICODETEXT format) when the cliprdr channel is connected.
+ * An empty text (size 0) clears the stored text.
+ */
+void redeep_session_set_clipboard_text(redeep_session_t* session, const char* text, uint32_t size);
+
+/**
+ * Clear the local clipboard text and advertise an empty clipboard to the host.
+ */
+void redeep_session_clear_clipboard(redeep_session_t* session);
 
 #ifdef __cplusplus
 }

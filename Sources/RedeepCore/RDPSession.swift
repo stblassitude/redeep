@@ -33,6 +33,11 @@ public final class RDPSession: @unchecked Sendable {
     public var onLogOnError: ((UInt32, UInt32) -> Void)?
     /// The host's framebuffer-resize support changed (true = supports resize).
     public var onResizeSupported: ((Bool) -> Void)?
+    /// The server sent text data. The format id is the RDP format id
+    /// (e.g. 13 = CF_UNICODETEXT); data is raw format data in that format.
+    public var onClipboardReceived: ((UInt32, Data) -> Void)?
+    /// The server cleared its clipboard (an empty format list).
+    public var onClipboardCleared: (() -> Void)?
 
     public init() {}
 
@@ -97,6 +102,8 @@ public final class RDPSession: @unchecked Sendable {
         callbacks.on_state_change = onStateChangeTrampoline
         callbacks.on_logon_error = onLogonErrorTrampoline
         callbacks.on_resize_supported = onResizeSupportedTrampoline
+        callbacks.on_clipboard_received = onClipboardReceivedTrampoline
+        callbacks.on_clipboard_cleared = onClipboardClearedTrampoline
 
         let box = Unmanaged.passRetained(callbackBox)
         lock.lock()
@@ -249,5 +256,23 @@ public final class RDPSession: @unchecked Sendable {
         var bytesPerPixel: UInt32 = 0
         guard redeep_session_get_framebuffer(handle, &buffer, &stride, &width, &height, &bytesPerPixel) else { return nil }
         return (width, height)
+    }
+
+    // MARK: - Clipboard
+
+    /// Set the local clipboard text (UTF-8). The shim stores the text and
+    /// advertises it to the host (a CF_UNICODETEXT format).
+    public func setClipboardText(_ text: String) {
+        guard let handle = currentHandle() else { return }
+        let utf8 = Array(text.utf8)
+        utf8.withUnsafeBufferPointer { ptr in
+            redeep_session_set_clipboard_text(handle, ptr.baseAddress, UInt32(ptr.count))
+        }
+    }
+
+    /// Clear the local clipboard text and advertise an empty clipboard.
+    public func clearClipboard() {
+        guard let handle = currentHandle() else { return }
+        redeep_session_clear_clipboard(handle)
     }
 }
