@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS (build, test, package)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: brew install cmake openssl@4 jansson uriparser
+      - name: Cache vendored FreeRDP
+        id: freerdp-cache
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: vendor-${{ runner.os }}-${{ hashFiles('scripts/build-freerdp.sh') }}
+      - name: Build FreeRDP (static) into vendor/
+        if: steps.freerdp-cache.outputs.cache-hit != 'true'
+        run: scripts/build-freerdp.sh
+      - name: swift build
+        run: swift build
+      - name: swift test
+        run: swift test
+      - name: Package app
+        run: scripts/package-app.sh
+      - name: Verify app bundle
+        run: |
+          test -x Redeep.app/Contents/MacOS/Redeep
+          plutil -extract CFBundleIdentifier raw Redeep.app/Contents/Info.plist | grep -x com.stblassitude.redeep
+          plutil -extract LSMinimumSystemVersion raw Redeep.app/Contents/Info.plist
+          for dylib in liburiparser.1.dylib libssl.4.dylib libcrypto.4.dylib libjansson.4.dylib; do
+            test -f "Redeep.app/Contents/Frameworks/$dylib" || { echo "missing $dylib"; exit 1; }
+          done
+          codesign --verify --strict --verbose=2 Redeep.app
+          otool -L Redeep.app/Contents/MacOS/Redeep | grep -q '@rpath/libssl'
