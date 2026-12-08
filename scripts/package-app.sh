@@ -40,8 +40,14 @@ cp "$REPO_ROOT/scripts/Info.plist" "$CONTENTS/Info.plist"
 
 # 5. Fix rpaths -----------------------------------------------------------------
 #    Point the executable at its own Frameworks directory.
-for dylib in liburiparser.1.dylib libssl.4.dylib libcrypto.4.dylib libjansson.4.dylib; do
-  install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/$APP_NAME" 2>/dev/null || true
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/$APP_NAME" 2>/dev/null || true
+# Rewrite absolute install names (e.g. /opt/homebrew/...) to the bundled copies
+# in Contents/Frameworks, so the app does not depend on the build machine.
+otool -L "$MACOS_DIR/$APP_NAME" | tail -n +2 | awk '{print $1}' | while read -r lib; do
+  base="$(basename "$lib")"
+  if [ -f "$FRAMEWORKS_DIR/$base" ]; then
+    install_name_tool -change "$lib" "@rpath/$base" "$MACOS_DIR/$APP_NAME"
+  fi
 done
 # Make sure the vendored dylibs are located from inside the bundle.
 for dylib in "$FRAMEWORKS_DIR"/*.dylib; do
