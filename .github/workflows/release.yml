@@ -28,7 +28,7 @@ jobs:
         run: brew install cmake openssl@4 jansson uriparser
       - name: Cache vendored FreeRDP
         id: freerdp-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor
           key: vendor-${{ runner.os }}-${{ hashFiles('scripts/build-freerdp.sh') }}
