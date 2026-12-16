@@ -32,6 +32,18 @@ final class SessionViewModel: ObservableObject {
     /// A server certificate waiting for the user's decision; the connection
     /// is paused until `answerCertificate(_:)` is called.
     @Published private(set) var pendingCertificate: RDPCertificateInfo?
+    /// Whether the window can show the session: the host is connected, has
+    /// drawn, and has settled on its desktop size. Until then the window keeps
+    /// the status panel, so it is never shown at a size the host then changes
+    /// (a host may accept the requested size and switch to its own right after).
+    @Published private(set) var sessionReady = false
+    private var frameSeen = false
+    private var settleTask: Task<Void, Never>?
+    private var readyDeadlineTask: Task<Void, Never>?
+    /// How long the size must stay unchanged after the first frame.
+    private static let settleDelay: Duration = .milliseconds(300)
+    /// Show the session after this long even if the host has not drawn.
+    private static let readyDeadline: Duration = .seconds(5)
     private var certificateReply: (@Sendable (RDPCertificateDecision) -> Void)?
 
     /// The underlying session, created by `connect()`. The view reads it to
@@ -52,7 +64,37 @@ final class SessionViewModel: ObservableObject {
         let size = CGSize(width: CGFloat(width), height: CGFloat(height))
         if size != desktopSize {
             desktopSize = size
+            // Still settling: wait for the size to stay put again.
+            if frameSeen, phase == .connected, !sessionReady {
+                scheduleSettle()
+            }
         }
+    }
+
+    /// The host drew a frame.
+    func frameUpdated() {
+        guard !frameSeen else { return }
+        frameSeen = true
+        if phase == .connected, !sessionReady {
+            scheduleSettle()
+        }
+    }
+
+    private func scheduleSettle() {
+        settleTask?.cancel()
+        settleTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.settleDelay)
+            guard !Task.isCancelled else { return }
+            self?.markSessionReady()
+        }
+    }
+
+    private func markSessionReady() {
+        guard phase == .connected, !sessionReady else { return }
+        settleTask?.cancel()
+        readyDeadlineTask?.cancel()
+        sessionLog.notice("showing the session at \(Int(self.desktopSize.width))×\(Int(self.desktopSize.height))")
+        sessionReady = true
     }
 
     /// Begin a connection attempt.
@@ -123,6 +165,8 @@ final class SessionViewModel: ObservableObject {
 
     /// Tear down the session. Safe to call from any thread.
     func destroy() {
+        settleTask?.cancel()
+        readyDeadlineTask?.cancel()
         // Stopping the session also releases a pending certificate prompt.
         certificateReply = nil
         pendingCertificate = nil
@@ -146,10 +190,20 @@ final class SessionViewModel: ObservableObject {
             // The host may have picked a different size than the one requested
             // (no desktop-resize event is sent for that): read the actual size.
             if let size = session?.desktopSize() {
+                sessionLog.notice("connected: requested \(self.connection.desktopWidth)×\(self.connection.desktopHeight), host uses \(size.width)×\(size.height)")
                 updateDesktopSize(width: size.width, height: size.height)
             }
             phase = .connected
             isConnected = true
+            statusText = "Starting the session…"
+            if frameSeen {
+                scheduleSettle()
+            }
+            readyDeadlineTask = Task { [weak self] in
+                try? await Task.sleep(for: Self.readyDeadline)
+                guard !Task.isCancelled else { return }
+                self?.markSessionReady()
+            }
         case .disconnected:
             // User-initiated disconnect — the view closes the window.
             isConnected = false

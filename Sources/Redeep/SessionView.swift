@@ -61,9 +61,10 @@ private struct SessionContent: View {
             // set in the same synchronous block, so .onChange may not fire.
             // Wire the view up here — .onChange only covers later transitions.
             if viewModel.isConnected, let rdpView {
-                sessionShown = true
                 rdpView.sessionDidConnect()
-                DispatchQueue.main.async { self.makeFirstResponder(rdpView) }
+                if viewModel.sessionReady {
+                    showSession(rdpView)
+                }
             }
         }
         .onDisappear {
@@ -73,11 +74,15 @@ private struct SessionContent: View {
         .onChange(of: viewModel.isConnected) { _, connected in
             guard let rdpView else { return }
             if connected {
-                sessionShown = true
                 rdpView.sessionDidConnect()
-                DispatchQueue.main.async { self.makeFirstResponder(rdpView) }
             } else {
                 rdpView.sessionDidDisconnect()
+            }
+        }
+        .onChange(of: viewModel.sessionReady) { _, ready in
+            // Connected, drawn, and the size has settled: show the session.
+            if ready, let rdpView {
+                showSession(rdpView)
             }
         }
         .onChange(of: viewModel.phase) { _, phase in
@@ -226,8 +231,9 @@ private struct SessionContent: View {
         // Wire session callbacks into the view. The view model owns
         // onStateChange (it drives the phase/spinner); the view only handles
         // rendering + input side effects.
-        session.onFrameUpdated = { [weak view] _ in
+        session.onFrameUpdated = { [weak view, weak viewModel] _ in
             view?.needsDisplay = true
+            viewModel?.frameUpdated()
         }
         session.onDesktopResized = { [weak view, weak viewModel] width, height in
             view?.sessionDidResizeDesktop(width: width, height: height)
@@ -244,6 +250,12 @@ private struct SessionContent: View {
             view?.sessionDidSetRemoteCursorDefault()
         }
         session.onRemoteCursorPosition = { _, _ in }
+    }
+
+    /// Replace the status panel with the session, sized to the settled desktop.
+    private func showSession(_ rdpView: RDPView) {
+        sessionShown = true
+        DispatchQueue.main.async { self.makeFirstResponder(rdpView) }
     }
 
     private func makeFirstResponder(_ view: RDPView) {
@@ -461,6 +473,7 @@ private struct WindowConfigurator: NSViewRepresentable {
     /// grows around the panel's center, kept inside the screen's visible frame.
     static func applySessionSize(window: NSWindow, desktopSize: CGSize) {
         let contentSize = initialContentSize(desktopSize, window: window)
+        sessionLog.notice("window sized for desktop \(Int(desktopSize.width))×\(Int(desktopSize.height)): content \(Int(contentSize.width))×\(Int(contentSize.height))")
         let chrome = chromeSize(window)
         let size = CGSize(width: contentSize.width + chrome.width, height: contentSize.height + chrome.height)
         var frame = NSRect(
@@ -500,6 +513,7 @@ private struct WindowConfigurator: NSViewRepresentable {
             scale = min(scale, available.width / desktop.width, available.height / desktop.height)
         }
         let newContent = CGSize(width: (desktop.width * scale).rounded(), height: (desktop.height * scale).rounded())
+        sessionLog.notice("desktop \(Int(oldDesktop.width))×\(Int(oldDesktop.height)) → \(Int(desktop.width))×\(Int(desktop.height)), resizable: \(resizable): content \(Int(content.width))×\(Int(content.height)) → \(Int(newContent.width))×\(Int(newContent.height))")
         guard newContent != content else { return }
         let center = CGPoint(x: window.frame.midX, y: window.frame.midY)
         let outside = CGSize(width: newContent.width + chrome.width, height: newContent.height + chrome.height)

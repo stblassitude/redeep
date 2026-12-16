@@ -315,7 +315,9 @@ public final class RDPSession: @unchecked Sendable {
     /// Returns false when the host does not support dynamic resizing.
     public func resizeTo(width: UInt32, height: UInt32) -> Bool {
         guard let handle = currentHandle() else { return false }
-        return redeep_session_resize_to(handle, width, height)
+        let sent = redeep_session_resize_to(handle, width, height)
+        sessionLog.notice("asked the host to resize to \(width)×\(height) (sent: \(sent))")
+        return sent
     }
 
     /// Current desktop size (if connected).

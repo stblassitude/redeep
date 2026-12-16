@@ -6,6 +6,8 @@ import CFreeRDP
 /// The shim passes this box as the `void* ctx` argument to every callback.
 final class CallbackBox: @unchecked Sendable {
     weak var session: RDPSession?
+    /// Frames drawn so far (session thread only), for the diagnostics log.
+    var frameCount = 0
 }
 
 private func box(_ ctx: UnsafeMutableRawPointer?) -> CallbackBox? {
@@ -15,12 +17,17 @@ private func box(_ ctx: UnsafeMutableRawPointer?) -> CallbackBox? {
 
 func onDisplayUpdateTrampoline(_ ctx: UnsafeMutableRawPointer?, _ x: Int32, _ y: Int32, _ w: Int32, _ h: Int32) {
     guard let box = box(ctx) else { return }
+    box.frameCount += 1
+    if box.frameCount == 1 {
+        sessionLog.notice("first frame from the host: \(w)×\(h) at \(x),\(y)")
+    }
     let rect = CGRect(x: Int(x), y: Int(y), width: Int(w), height: Int(h))
     DispatchQueue.main.async { box.session?.onFrameUpdated?(rect) }
 }
 
 func onDesktopResizeTrampoline(_ ctx: UnsafeMutableRawPointer?, _ width: UInt32, _ height: UInt32) {
     guard let box = box(ctx) else { return }
+    sessionLog.notice("host resized the desktop to \(width)×\(height)")
     DispatchQueue.main.async { box.session?.onDesktopResized?(width, height) }
 }
 
@@ -99,6 +106,7 @@ func onStateChangeTrampoline(_ ctx: UnsafeMutableRawPointer?, _ state: Int32) {
     case 3: mapped = .disconnected
     default: mapped = .failed
     }
+    sessionLog.notice("state \(mapped.rawValue, privacy: .public)")
     DispatchQueue.main.async { box.session?.onStateChange?(mapped) }
 }
 
@@ -109,6 +117,7 @@ func onLogonErrorTrampoline(_ ctx: UnsafeMutableRawPointer?, _ data: UInt32, _ t
 
 func onResizeSupportedTrampoline(_ ctx: UnsafeMutableRawPointer?, _ supported: Bool) {
     guard let box = box(ctx) else { return }
+    sessionLog.notice("host \(supported ? "supports" : "does not support", privacy: .public) dynamic resizing")
     DispatchQueue.main.async { box.session?.onResizeSupported?(supported) }
 }
 
