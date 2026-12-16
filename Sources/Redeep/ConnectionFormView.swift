@@ -85,8 +85,14 @@ struct ConnectionFormView: View {
                         fieldRow("Width", text: $desktopWidth, placeholder: "1280")
                         fieldRow("Height", text: $desktopHeight, placeholder: "800")
                     }
-                    Toggle("Accept server certificates", isOn: $acceptAllCerts)
-                        .toggleStyle(.checkbox)
+                    // Wraps rather than truncating, should the label not fit
+                    // (larger text, another font).
+                    Toggle(isOn: $acceptAllCerts) {
+                        Text("Automatically accept any server certificate (insecure)")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .toggleStyle(.checkbox)
+                    .help("Connects without checking the host's certificate, and stores it as trusted. Anyone who can intercept the connection can then pose as the host. When off, you are asked to verify certificates that cannot be checked automatically.")
                     Toggle("Connect to admin session (/admin)", isOn: $adminSession)
                         .toggleStyle(.checkbox)
                         .help("Requests the console session, like mstsc /admin. On Windows Server 2008 and later this is an administrative session that needs no RDS licence, not the physical console.")

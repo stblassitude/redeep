@@ -714,9 +714,10 @@ static BOOL redeep_authenticate_ex(freerdp* instance, char** username, char** pa
     return TRUE;
 }
 
-/* Shared by the new- and changed-certificate callbacks. With "accept server
-   certificates" set, every certificate is accepted and stored; otherwise the
-   app asks the user. Without an app callback the certificate is rejected. */
+/* Shared by the new- and changed-certificate callbacks. With "automatically
+   accept any server certificate" set, every certificate is accepted and
+   stored; otherwise the app asks the user. Without an app callback the
+   certificate is rejected. */
 static DWORD redeep_verify_certificate(freerdp* instance, const char* host, UINT16 port,
                                        const char* common_name, const char* subject,
                                        const char* issuer, const char* fingerprint,

@@ -65,7 +65,7 @@ func onAuthRequestTrampoline(_ ctx: UnsafeMutableRawPointer?) -> Bool {
 }
 
 /// Runs on the session thread and blocks it until the user has decided.
-/// Only reached when "accept server certificates" is off — the shim accepts
+/// Only reached when "Automatically accept any server certificate" is off — the shim accepts
 /// every certificate itself otherwise.
 func onCertificateVerifyTrampoline(
     _ ctx: UnsafeMutableRawPointer?,
