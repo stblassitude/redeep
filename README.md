@@ -85,7 +85,8 @@ swift run
 ```
 
 The vendored FreeRDP artifacts (`vendor/`) are **gitignored** — they are built
-by `scripts/build-freerdp.sh`. The script clones FreeRDP, configures it with a
+by `scripts/build-freerdp.sh`. The script clones the FreeRDP release pinned in
+`FREERDP_VERSION` (Renovate proposes updates), configures it with a
 minimal channel set (rdpgfx, disp, cliprdr, drdynvc), and copies the static
 libraries and headers into `vendor/`. The dynamic dependencies (OpenSSL,
 jansson, uriparser) are vendored as dylibs and bundled into the app.
