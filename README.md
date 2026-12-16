@@ -42,6 +42,8 @@ Windows (or other RDP) desktop over the network, renders the session into an
   directions, both via the cliprdr channel
 - Certificate acceptance toggle (accept any server certificate, or reject)
 - Auto-logon with stored credentials
+- About window (Redeep menu → About Redeep): app version, a link to the GitHub
+  repository, and the version of the linked FreeRDP library
 
 ## Known limitations (v1)
 

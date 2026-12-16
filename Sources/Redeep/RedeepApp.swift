@@ -19,6 +19,12 @@ struct RedeepApp: App {
         .defaultSize(width: 640, height: 480)
         .windowResizability(.contentMinSize)
         .commands {
+            // "About Redeep" opens the app's own About window instead of the
+            // standard panel, so it can link to the repository and credit
+            // FreeRDP.
+            CommandGroup(replacing: .appInfo) {
+                AboutMenuButton()
+            }
             // The app has no settings — the Settings command stays visible
             // but disabled.
             CommandGroup(replacing: .appSettings) {
@@ -64,6 +70,29 @@ struct RedeepApp: App {
         // The window opens as the status panel, centered on the screen; the
         // session window later grows around that center.
         .defaultWindowPlacement { _, _ in WindowPlacement(.center) }
+
+        // The About window: opened from the app menu only, never at launch or
+        // by state restoration.
+        Window("About Redeep", id: "about") {
+            AboutView()
+                .windowMinimizeBehavior(.disabled)
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .defaultWindowPlacement { _, _ in WindowPlacement(.center) }
+        .commandsRemoved()
+    }
+}
+
+/// The "About Redeep" menu item — a view, so it can reach `openWindow`.
+private struct AboutMenuButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("About Redeep") {
+            openWindow(id: "about")
+        }
     }
 }
 

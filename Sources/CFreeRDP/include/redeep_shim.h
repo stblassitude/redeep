@@ -200,6 +200,16 @@ void redeep_session_set_clipboard_text(redeep_session_t* session, const char* te
  */
 void redeep_session_clear_clipboard(redeep_session_t* session);
 
+/* ------------------------------------------------------------------ */
+/* Library information                                                  */
+/* ------------------------------------------------------------------ */
+
+/** Version string of the linked FreeRDP library (e.g. "3.34.2-dev0"). */
+const char* redeep_freerdp_version(void);
+
+/** Build revision (Git commit) of the linked FreeRDP library; may be empty. */
+const char* redeep_freerdp_build_revision(void);
+
 #ifdef __cplusplus
 }
 #endif

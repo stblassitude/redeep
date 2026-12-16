@@ -1371,3 +1371,13 @@ void redeep_session_clear_clipboard(redeep_session_t* session)
     redeep_clipboard_send_advertisement(session);
 }
 
+
+const char* redeep_freerdp_version(void)
+{
+    return freerdp_get_version_string();
+}
+
+const char* redeep_freerdp_build_revision(void)
+{
+    return freerdp_get_build_revision();
+}
