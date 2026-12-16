@@ -44,6 +44,13 @@ Windows (or other RDP) desktop over the network, renders the session into an
 - Auto-logon with stored credentials
 - About window (Redeep menu → About Redeep): app version, a link to the GitHub
   repository, and the version of the linked FreeRDP library
+- Updates: Help → Check for Updates… looks for a newer GitHub release, and the
+  app checks in the background at launch (at most once a day; it stays silent
+  unless an update is available). An update is downloaded, verified against the
+  release's `SHA256SUMS`, its bundle identifier, version and code signature (the
+  same Developer ID team when the running app is team-signed), then swapped in
+  place and relaunched. If the app's folder is not writable, the new app is
+  saved in Downloads and shown in the Finder instead
 
 ## Known limitations (v1)
 

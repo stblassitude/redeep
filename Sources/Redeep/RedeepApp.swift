@@ -25,6 +25,12 @@ struct RedeepApp: App {
             CommandGroup(replacing: .appInfo) {
                 AboutMenuButton()
             }
+            // Help → Check for Updates… looks for a newer GitHub release.
+            CommandGroup(after: .help) {
+                Button("Check for Updates…") {
+                    UpdateController.shared.checkForUpdates()
+                }
+            }
             // The app has no settings — the Settings command stays visible
             // but disabled.
             CommandGroup(replacing: .appSettings) {
@@ -107,6 +113,9 @@ private struct AboutMenuButton: View {
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         activateApp()
+        // Background update check — at most once a day; silent unless an
+        // update is available.
+        UpdateController.shared.checkAutomaticallyIfDue()
     }
 
     /// Closing the last window (e.g. the Connections window) must not quit the
