@@ -74,62 +74,59 @@ public struct RDPConnectError: Sendable, Equatable {
         let endpoint = "\(hostname):\(port)"
         if timedOut {
             let seconds = Int((Double(timeoutMilliseconds) / 1000).rounded())
-            return "The connection to \(endpoint) timed out after \(seconds) seconds. "
-                + "The host may be offline, or a firewall may be blocking the port."
+            return String(localized: "The connection to \(endpoint) timed out after \(seconds) seconds. The host may be offline, or a firewall may be blocking the port.")
         }
 
         if code >> 16 == ErrorClass.connect.rawValue, let type = Connect(rawValue: code & 0xFFFF) {
             switch type {
             case .dnsError, .dnsNameNotFound:
-                return "The host name “\(hostname)” could not be found."
+                return String(localized: "The host name “\(hostname)” could not be found.")
             case .connectFailed, .connectTransportFailed:
-                return "Could not connect to \(endpoint). "
-                    + "The host refused the connection or could not be reached."
+                return String(localized: "Could not connect to \(endpoint). The host refused the connection or could not be reached.")
             case .tlsConnectFailed:
-                return "The secure (TLS) connection to \(endpoint) could not be established. "
-                    + "The certificate may have been rejected."
+                return String(localized: "The secure (TLS) connection to \(endpoint) could not be established. The certificate may have been rejected.")
             case .securityNegoConnectFailed:
-                return "\(hostname) and Redeep could not agree on a security protocol."
+                return String(localized: "\(hostname) and Redeep could not agree on a security protocol.")
             case .hybridRequiredByServer:
-                return "\(hostname) requires Network Level Authentication (NLA)."
+                return String(localized: "\(hostname) requires Network Level Authentication (NLA).")
             case .authenticationFailed, .logonFailure, .wrongPassword:
-                return "\(hostname) rejected the user name or password."
+                return String(localized: "\(hostname) rejected the user name or password.")
             case .noOrMissingCredentials:
-                return "\(hostname) requires a user name and password."
+                return String(localized: "\(hostname) requires a user name and password.")
             case .passwordExpired, .passwordCertainlyExpired:
-                return "The password has expired."
+                return String(localized: "The password has expired.")
             case .passwordMustChange:
-                return "The password must be changed before you can log on."
+                return String(localized: "The password must be changed before you can log on.")
             case .accountDisabled:
-                return "The account is disabled."
+                return String(localized: "The account is disabled.")
             case .accountExpired:
-                return "The account has expired."
+                return String(localized: "The account has expired.")
             case .accountLockedOut:
-                return "The account is locked out."
+                return String(localized: "The account is locked out.")
             case .accountRestriction:
-                return "Account restrictions prevent this logon."
+                return String(localized: "Account restrictions prevent this logon.")
             case .accessDenied, .insufficientPrivileges, .logonTypeNotGranted:
-                return "Access was denied. The account may not be allowed to log on remotely to \(hostname)."
+                return String(localized: "Access was denied. The account may not be allowed to log on remotely to \(hostname).")
             case .clientRevoked:
-                return "The client credentials have been revoked."
+                return String(localized: "The client credentials have been revoked.")
             case .kdcUnreachable:
-                return "The Kerberos server (KDC) could not be reached."
+                return String(localized: "The Kerberos server (KDC) could not be reached.")
             case .ntlmBlocked:
-                return "\(hostname) does not accept NTLM authentication."
+                return String(localized: "\(hostname) does not accept NTLM authentication.")
             case .targetBooting:
-                return "\(hostname) is still starting up. Try again in a moment."
+                return String(localized: "\(hostname) is still starting up. Try again in a moment.")
             case .activationTimeout:
-                return "\(hostname) did not finish setting up the session in time."
+                return String(localized: "\(hostname) did not finish setting up the session in time.")
             case .connectCancelled:
-                return "The connection was cancelled."
+                return String(localized: "The connection was cancelled.")
             case .preConnectFailed, .connectUndefined, .postConnectFailed, .mcsConnectInitialError:
                 break
             }
         }
 
         if let freeRDPDescription, !freeRDPDescription.isEmpty {
-            return "Could not connect to \(endpoint): \(freeRDPDescription)"
+            return String(localized: "Could not connect to \(endpoint): \(freeRDPDescription)")
         }
-        return "Could not connect to \(endpoint)."
+        return String(localized: "Could not connect to \(endpoint).")
     }
 }

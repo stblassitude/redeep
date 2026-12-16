@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Réglages de connexion</title>
+    <meta name="description" content="Les options d’une connexion enregistrée : hôte, ouverture de session, taille de l’écran, certificats et session d’administration.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="connection-settings"></a>
+<h1>Réglages de connexion</h1>
+<p class="lead">Ces options apparaissent lorsque vous ajoutez ou modifiez une connexion dans la
+fenêtre Connexions. Seul l’hôte est obligatoire.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#host">Nom, hôte et port</a></li>
+    <li><a href="#logon">Nom d’utilisateur, mot de passe et domaine</a></li>
+    <li><a href="#screen-size">Largeur et hauteur&#160;: taille de l’écran</a></li>
+    <li><a href="#accept-certificates">Accepter automatiquement tout certificat de serveur (non
+        sécurisé)</a></li>
+    <li><a href="#admin-session">Se connecter à la session d’administration</a></li>
+</ul>
+</nav>
+
+<a name="host"></a>
+<h2>Nom, hôte et port</h2>
+<dl>
+    <dt>Nom</dt>
+    <dd>Facultatif. Affiché dans la fenêtre Connexions et comme titre de la fenêtre de session.
+        S’il est vide, le nom d’hôte est utilisé.</dd>
+    <dt>Hôte</dt>
+    <dd>Le nom ou l’adresse IP de l’ordinateur auquel se connecter, par exemple
+        <code>office-pc.example.com</code> ou <code>192.168.1.10</code>.</dd>
+    <dt>Port</dt>
+    <dd>Le port sur lequel l’hôte écoute. Laissez <code>3389</code>, le port standard du Bureau à
+        distance, sauf si l’hôte est configuré autrement.</dd>
+</dl>
+
+<a name="logon"></a>
+<h2>Nom d’utilisateur, mot de passe et domaine</h2>
+<p>Redeep les utilise pour ouvrir automatiquement votre session.</p>
+<dl>
+    <dt>Nom d’utilisateur</dt>
+    <dd>Le compte sur l’ordinateur distant.</dd>
+    <dt>Mot de passe</dt>
+    <dd>Le mot de passe du compte. Redeep le conserve dans votre trousseau de session, et non dans
+        ses préférences.</dd>
+    <dt>Domaine</dt>
+    <dd>Pour un compte d’un domaine Windows, le nom du domaine. Laissez ce champ vide pour un
+        compte de l’ordinateur lui-même.</dd>
+</dl>
+<p>La plupart des ordinateurs Windows exigent le nom d’utilisateur et le mot de passe avant
+d’afficher quoi que ce soit (authentification au niveau du réseau). S’ils manquent ou sont
+erronés, la connexion échoue avec un message qui l’indique.</p>
+
+<a name="screen-size"></a>
+<h2>Largeur et hauteur&#160;: taille de l’écran</h2>
+<p>La largeur et la hauteur sont la taille du bureau distant, en pixels, que Redeep demande lors
+de la connexion. La suite dépend de l’hôte, et Redeep choisit automatiquement le
+comportement.</p>
+
+<h3>Hôtes capables de modifier la taille de leur bureau</h3>
+<p>Les versions actuelles de Windows peuvent modifier la taille du bureau distant pendant que
+vous êtes connecté. Avec ces hôtes&#160;:</p>
+<ul>
+    <li>La largeur et la hauteur ne sont que la taille de départ.</li>
+    <li>Vous pouvez redimensionner librement la fenêtre de session. Ensuite, l’hôte adapte le
+        bureau à la nouvelle taille, de sorte que l’image s’affiche toujours à sa taille réelle,
+        pixel pour pixel.</li>
+    <li>La fenêtre n’a pas de proportions fixes, et les commandes d’échelle du menu Fenêtre ne
+        sont pas disponibles.</li>
+</ul>
+
+<h3>Hôtes dont la taille du bureau est fixe</h3>
+<p>Les anciennes versions de Windows et de nombreux autres hôtes gardent le bureau à la même
+taille pendant toute la session. Avec ces hôtes&#160;:</p>
+<ul>
+    <li>Le bureau garde la largeur et la hauteur avec lesquelles il a démarré.</li>
+    <li>Redeep met l’image à l’échelle de la fenêtre. Lorsque vous redimensionnez la fenêtre, elle
+        conserve les proportions du bureau, de sorte que l’image n’est jamais déformée.</li>
+    <li>Choisissez <span class="ui">Fenêtre &gt; Rétablir l’échelle à 100&#160;%</span> pour
+        afficher le bureau pixel pour pixel, s’il tient sur votre écran.
+        <span class="ui">Augmenter l’échelle</span> et <span class="ui">Réduire l’échelle</span>
+        modifient la taille par paliers de 10&#160;%.</li>
+    <li>Si l’image semble floue, choisissez une largeur et une hauteur plus proches de la taille à
+        laquelle vous utilisez la fenêtre.</li>
+</ul>
+
+<h3>Quand l’hôte choisit la taille</h3>
+<p>Un hôte peut aussi utiliser une autre taille que celle demandée. Par exemple, lorsque vous
+vous connectez à la session de quelqu’un qui travaille déjà sur un ordinateur, vous obtenez la
+taille de l’écran de cet ordinateur. Redeep ouvre alors la fenêtre à la taille utilisée par
+l’hôte.</p>
+
+<a name="accept-certificates"></a>
+<h2>Accepter automatiquement tout certificat de serveur (non sécurisé)</h2>
+<p>Lorsque vous vous connectez, l’hôte présente un certificat qui prouve son identité.
+Normalement, Redeep n’accepte un certificat que si votre Mac peut le vérifier, ou si vous lui
+avez déjà fait confiance. Sinon, Redeep affiche le certificat et vous demande si vous lui faites
+confiance. Consultez <a href="index.html#certificates">Vérifier le certificat d’un
+hôte</a>.</p>
+<p>Si vous sélectionnez cette option, Redeep ignore cette vérification pour cette connexion. Il
+accepte tout certificat présenté par l’hôte, sans demander, et le mémorise comme fiable. Cela
+inclut un certificat différent de celui que l’hôte présentait auparavant.</p>
+
+<div class="box warning">
+<p><strong>Pourquoi c’est risqué&#160;:</strong> avec cette option, Redeep ne peut pas
+distinguer le véritable hôte d’un imposteur. Une personne capable d’intercepter votre trafic
+réseau, par exemple sur un Wi-Fi public ou un réseau compromis, peut se faire passer pour l’hôte
+sans que vous le remarquiez. Elle pourrait alors capturer votre mot de passe, et voir et modifier
+tout ce que vous faites dans la session.</p>
+</div>
+<p>Laissez cette option désactivée. Lorsque Redeep vous interroge sur un certificat, vérifiez-le
+une fois et choisissez <span class="ui">Toujours faire confiance</span>&#160;: on ne vous le
+redemandera plus, et vous gardez la protection. N’envisagez de l’activer que pour des ordinateurs
+de test sur un réseau que vous contrôlez entièrement.</p>
+<p>Les certificats acceptés pendant que l’option était activée restent fiables après sa
+désactivation. Pour que Redeep vérifie à nouveau un hôte, supprimez son fichier comme indiqué
+dans <a href="index.html#data">Où Redeep conserve vos données</a>.</p>
+
+<a name="admin-session"></a>
+<h2>Se connecter à la session d’administration (/admin)</h2>
+<p>Demande à l’hôte sa session d’administration, comme l’option <code>/admin</code> du client
+Bureau à distance de Microsoft.</p>
+<ul>
+    <li>Sous Windows Server, il s’agit d’une session destinée à administrer le serveur. Elle
+        n’utilise pas de licence des services Bureau à distance et n’est pas comptée dans la
+        limite de connexions. Ce n’est <em>pas</em> la session affichée sur l’écran du serveur
+        lui-même.</li>
+    <li>Sous Windows pour ordinateurs de bureau, comme Windows 11, il n’y a de toute façon qu’une
+        seule session, et cette option ne change rien.</li>
+</ul>
+<p>Laissez cette option désactivée, sauf si vous administrez un serveur qui exécute les services
+Bureau à distance.</p>
+</body>
+</html>

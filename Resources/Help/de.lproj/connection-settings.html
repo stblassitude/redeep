@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Verbindungseinstellungen</title>
+    <meta name="description" content="Die Optionen einer gesicherten Verbindung: Host, Anmeldung, Bildschirmgröße, Zertifikate und Administratorsitzung.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="connection-settings"></a>
+<h1>Verbindungseinstellungen</h1>
+<p class="lead">Diese Optionen erscheinen, wenn du im Fenster „Verbindungen“ eine Verbindung
+hinzufügst oder bearbeitest. Nur der Host ist erforderlich.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#host">Name, Host und Port</a></li>
+    <li><a href="#logon">Benutzername, Passwort und Domäne</a></li>
+    <li><a href="#screen-size">Breite und Höhe: Bildschirmgröße</a></li>
+    <li><a href="#accept-certificates">Jedes Serverzertifikat automatisch akzeptieren
+        (unsicher)</a></li>
+    <li><a href="#admin-session">Mit Administratorsitzung verbinden</a></li>
+</ul>
+</nav>
+
+<a name="host"></a>
+<h2>Name, Host und Port</h2>
+<dl>
+    <dt>Name</dt>
+    <dd>Optional. Wird im Fenster „Verbindungen“ und als Titel des Sitzungsfensters angezeigt.
+        Bleibt er leer, wird der Hostname verwendet.</dd>
+    <dt>Host</dt>
+    <dd>Der Name oder die IP-Adresse des Computers, mit dem du dich verbinden willst, zum
+        Beispiel <code>office-pc.example.com</code> oder <code>192.168.1.10</code>.</dd>
+    <dt>Port</dt>
+    <dd>Der Port, auf dem der Host erreichbar ist. Belasse ihn bei <code>3389</code>, dem
+        Standardport für Remotedesktop, sofern der Host nicht anders eingerichtet ist.</dd>
+</dl>
+
+<a name="logon"></a>
+<h2>Benutzername, Passwort und Domäne</h2>
+<p>Damit meldet dich Redeep automatisch an.</p>
+<dl>
+    <dt>Benutzername</dt>
+    <dd>Der Account auf dem entfernten Computer.</dd>
+    <dt>Passwort</dt>
+    <dd>Das Passwort des Accounts. Redeep bewahrt es in deinem Anmeldeschlüsselbund auf, nicht in
+        seinen Einstellungen.</dd>
+    <dt>Domäne</dt>
+    <dd>Bei einem Account in einer Windows-Domäne der Name der Domäne. Lass das Feld bei einem
+        Account auf dem Computer selbst leer.</dd>
+</dl>
+<p>Die meisten Windows-Computer verlangen Benutzername und Passwort, bevor sie überhaupt etwas
+anzeigen (Authentifizierung auf Netzwerkebene). Fehlen sie oder sind sie falsch, schlägt die
+Verbindung mit einer entsprechenden Meldung fehl.</p>
+
+<a name="screen-size"></a>
+<h2>Breite und Höhe: Bildschirmgröße</h2>
+<p>Breite und Höhe sind die Größe des entfernten Desktops in Pixeln, die Redeep beim Verbinden
+anfordert. Wie es weitergeht, hängt vom Host ab; Redeep wählt das Verhalten automatisch.</p>
+
+<h3>Hosts, die ihre Desktopgröße ändern können</h3>
+<p>Aktuelle Windows-Versionen können die Größe des entfernten Desktops ändern, während du
+verbunden bist. Bei diesen Hosts gilt:</p>
+<ul>
+    <li>Breite und Höhe sind nur die Anfangsgröße.</li>
+    <li>Du kannst die Größe des Sitzungsfensters frei ändern. Danach passt der Host den Desktop an
+        die neue Größe an, sodass das Bild immer in seiner tatsächlichen Größe erscheint, Pixel für
+        Pixel.</li>
+    <li>Das Fenster hat keine festen Proportionen, und die Skalierungsbefehle im Menü „Fenster“
+        sind nicht verfügbar.</li>
+</ul>
+
+<h3>Hosts mit fester Desktopgröße</h3>
+<p>Ältere Windows-Versionen und viele andere Hosts behalten den Desktop während der ganzen
+Sitzung in einer Größe. Bei diesen Hosts gilt:</p>
+<ul>
+    <li>Der Desktop behält die Breite und Höhe, mit der er gestartet ist.</li>
+    <li>Redeep skaliert das Bild auf das Fenster. Wenn du die Fenstergröße änderst, bleiben die
+        Proportionen des Desktops erhalten, sodass das Bild nie verzerrt wird.</li>
+    <li>Wähle <span class="ui">Fenster &gt; Skalierung auf 100 % zurücksetzen</span>, um den
+        Desktop Pixel für Pixel anzuzeigen, sofern er auf deinen Bildschirm passt.
+        <span class="ui">Skalierung vergrößern</span> und
+        <span class="ui">Skalierung verkleinern</span> ändern die Größe in Schritten von 10 %.</li>
+    <li>Wirkt das Bild unscharf, wähle eine Breite und Höhe, die näher an der Größe liegt, in der
+        du das Fenster verwendest.</li>
+</ul>
+
+<h3>Wenn der Host die Größe bestimmt</h3>
+<p>Ein Host kann auch eine andere Größe verwenden als die angeforderte. Verbindest du dich zum
+Beispiel mit der Sitzung von jemandem, der gerade an einem Computer arbeitet, bekommst du die
+Größe des Bildschirms dieses Computers. Redeep öffnet das Fenster dann in der Größe, die der Host
+verwendet.</p>
+
+<a name="accept-certificates"></a>
+<h2>Jedes Serverzertifikat automatisch akzeptieren (unsicher)</h2>
+<p>Beim Verbinden legt der Host ein Zertifikat vor, das seine Identität belegt. Normalerweise
+akzeptiert Redeep ein Zertifikat nur, wenn dein Mac es prüfen kann oder du ihm schon einmal
+vertraut hast. Andernfalls zeigt Redeep das Zertifikat an und fragt, ob du ihm vertraust. Siehe
+<a href="index.html#certificates">Das Zertifikat eines Hosts überprüfen</a>.</p>
+<p>Wenn du diese Option auswählst, überspringt Redeep diese Prüfung für diese Verbindung. Es
+akzeptiert jedes Zertifikat, das der Host vorlegt, ohne zu fragen, und merkt es sich als
+vertrauenswürdig – auch eines, das sich von dem unterscheidet, das der Host zuvor vorgelegt
+hat.</p>
+
+<div class="box warning">
+<p><strong>Warum das riskant ist:</strong> Mit dieser Option kann Redeep den echten Host nicht
+von einem Betrüger unterscheiden. Wer deinen Netzwerkverkehr abfangen kann, etwa in einem
+öffentlichen WLAN oder einem kompromittierten Netzwerk, kann sich unbemerkt als der Host
+ausgeben. Er kann dann möglicherweise dein Passwort abgreifen und alles sehen und verändern, was
+du in der Sitzung tust.</p>
+</div>
+<p>Lass diese Option ausgeschaltet. Wenn Redeep nach einem Zertifikat fragt, prüfe es einmal und
+wähle <span class="ui">Immer vertrauen</span> – dann wirst du nicht mehr gefragt und behältst
+den Schutz. Schalte sie höchstens für Testcomputer in einem Netzwerk ein, das du vollständig
+kontrollierst.</p>
+<p>Zertifikate, die bei eingeschalteter Option akzeptiert wurden, bleiben vertrauenswürdig, auch
+nachdem du sie ausschaltest. Damit Redeep einen Host wieder prüft, lösche seine Datei wie unter
+<a href="index.html#data">Wo Redeep deine Daten aufbewahrt</a> beschrieben.</p>
+
+<a name="admin-session"></a>
+<h2>Mit Administratorsitzung verbinden (/admin)</h2>
+<p>Fordert die Administratorsitzung des Hosts an, wie die Option <code>/admin</code> des
+Remotedesktopclients von Microsoft.</p>
+<ul>
+    <li>Unter Windows Server ist das eine Sitzung zur Verwaltung des Servers. Sie verbraucht keine
+        Remotedesktopdienste-Lizenz und zählt nicht zum Verbindungslimit. Sie ist
+        <em>nicht</em> die Sitzung, die auf dem Bildschirm des Servers selbst zu sehen ist.</li>
+    <li>Unter Windows für Desktops, etwa Windows 11, gibt es ohnehin nur eine Sitzung; die Option
+        macht dort keinen Unterschied.</li>
+</ul>
+<p>Lass diese Option ausgeschaltet, sofern du nicht einen Server mit Remotedesktopdiensten
+verwaltest.</p>
+</body>
+</html>

@@ -10,8 +10,8 @@ enum PasswordStore {
         let status: OSStatus
 
         var errorDescription: String? {
-            let message = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
-            return "The password could not be saved in the keychain: \(message)"
+            let message = SecCopyErrorMessageString(status, nil) as String? ?? String(localized: "error \(status)")
+            return String(localized: "The password could not be saved in the keychain: \(message)")
         }
     }
 

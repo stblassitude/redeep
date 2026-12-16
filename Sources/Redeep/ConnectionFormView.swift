@@ -51,12 +51,12 @@ struct ConnectionFormView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text(initial.hostname.isEmpty ? "Add Connection" : "Edit Connection")
+            Text(initial.hostname.isEmpty ? LocalizedStringKey("Add Connection") : LocalizedStringKey("Edit Connection"))
                 .font(.system(size: 20, weight: .bold, design: .rounded))
 
             HStack {
                 Text("Name")
-                    .frame(width: 80, alignment: .leading)
+                    .frame(width: Self.labelWidth, alignment: .leading)
                     .foregroundStyle(.secondary)
                 TextField("Office PC (optional)", text: $name)
                     .textFieldStyle(.roundedBorder)
@@ -66,7 +66,7 @@ struct ConnectionFormView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Host")
-                            .frame(width: 80, alignment: .leading)
+                            .frame(width: Self.labelWidth, alignment: .leading)
                             .foregroundStyle(.secondary)
                         TextField("192.168.1.10", text: $hostname)
                             .textFieldStyle(.roundedBorder)
@@ -94,8 +94,11 @@ struct ConnectionFormView: View {
                     }
                     .toggleStyle(.checkbox)
                     .help("Connects without checking the host's certificate, and stores it as trusted. Anyone who can intercept the connection can then pose as the host. When off, you are asked to verify certificates that cannot be checked automatically.")
-                    Toggle("Connect to admin session (/admin)", isOn: $adminSession)
-                        .toggleStyle(.checkbox)
+                    Toggle(isOn: $adminSession) {
+                        Text("Connect to admin session (/admin)")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .toggleStyle(.checkbox)
                         .help("Requests the console session, like mstsc /admin. On Windows Server 2008 and later this is an administrative session that needs no RDS licence, not the physical console.")
                 }
             }
@@ -136,7 +139,7 @@ struct ConnectionFormView: View {
     private func save() {
         let trimmedHostname = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedHostname.isEmpty else {
-            errorMessage = "Please enter a hostname."
+            errorMessage = String(localized: "Please enter a hostname.")
             return
         }
 
@@ -165,16 +168,20 @@ struct ConnectionFormView: View {
         return min(max(parsed, minimum), maximum)
     }
 
-    private func fieldRow(_ label: String, text: Binding<String>, placeholder: String, secure: Bool = false) -> some View {
+    /// Wide enough for the labels in all languages ("Nombre de usuario").
+    private static let labelWidth: CGFloat = 120
+
+    /// A labeled text field. The placeholder is an example value, not translated.
+    private func fieldRow(_ label: LocalizedStringKey, text: Binding<String>, placeholder: String, secure: Bool = false) -> some View {
         HStack {
             Text(label)
-                .frame(width: 80, alignment: .leading)
+                .frame(width: Self.labelWidth, alignment: .leading)
                 .foregroundStyle(.secondary)
             if secure {
-                SecureField(placeholder, text: text)
+                SecureField(text: text) { Text(verbatim: placeholder) }
                     .textFieldStyle(.roundedBorder)
             } else {
-                TextField(placeholder, text: text)
+                TextField(text: text) { Text(verbatim: placeholder) }
                     .textFieldStyle(.roundedBorder)
             }
         }

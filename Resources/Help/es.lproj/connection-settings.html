@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Ajustes de conexión</title>
+    <meta name="description" content="Las opciones de una conexión guardada: host, inicio de sesión, tamaño de pantalla, certificados y sesión de administración.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="connection-settings"></a>
+<h1>Ajustes de conexión</h1>
+<p class="lead">Estas opciones aparecen al añadir o editar una conexión en la ventana Conexiones.
+Solo el host es obligatorio.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#host">Nombre, host y puerto</a></li>
+    <li><a href="#logon">Nombre de usuario, contraseña y dominio</a></li>
+    <li><a href="#screen-size">Ancho y alto: tamaño de pantalla</a></li>
+    <li><a href="#accept-certificates">Aceptar automáticamente cualquier certificado de servidor
+        (no seguro)</a></li>
+    <li><a href="#admin-session">Conectarse a la sesión de administración</a></li>
+</ul>
+</nav>
+
+<a name="host"></a>
+<h2>Nombre, host y puerto</h2>
+<dl>
+    <dt>Nombre</dt>
+    <dd>Opcional. Se muestra en la ventana Conexiones y como título de la ventana de sesión. Si lo
+        dejas vacío, se usa el nombre del host.</dd>
+    <dt>Host</dt>
+    <dd>El nombre o la dirección IP del ordenador al que conectarse, por ejemplo
+        <code>office-pc.example.com</code> o <code>192.168.1.10</code>.</dd>
+    <dt>Puerto</dt>
+    <dd>El puerto en el que escucha el host. Déjalo en <code>3389</code>, el puerto estándar de
+        Escritorio remoto, salvo que el host esté configurado de otra forma.</dd>
+</dl>
+
+<a name="logon"></a>
+<h2>Nombre de usuario, contraseña y dominio</h2>
+<p>Redeep los usa para iniciar sesión automáticamente.</p>
+<dl>
+    <dt>Nombre de usuario</dt>
+    <dd>La cuenta en el ordenador remoto.</dd>
+    <dt>Contraseña</dt>
+    <dd>La contraseña de la cuenta. Redeep la guarda en tu llavero de inicio de sesión, no en sus
+        preferencias.</dd>
+    <dt>Dominio</dt>
+    <dd>Para una cuenta de un dominio de Windows, el nombre del dominio. Déjalo vacío para una
+        cuenta del propio ordenador.</dd>
+</dl>
+<p>La mayoría de los ordenadores Windows exigen el nombre de usuario y la contraseña antes de
+mostrar nada (autenticación a nivel de red). Si faltan o son incorrectos, la conexión falla con
+un mensaje que lo indica.</p>
+
+<a name="screen-size"></a>
+<h2>Ancho y alto: tamaño de pantalla</h2>
+<p>El ancho y el alto son el tamaño del escritorio remoto, en píxeles, que Redeep solicita al
+conectarse. Lo que ocurre después depende del host, y Redeep elige el comportamiento
+automáticamente.</p>
+
+<h3>Hosts que pueden cambiar el tamaño de su escritorio</h3>
+<p>Las versiones actuales de Windows pueden cambiar el tamaño del escritorio remoto mientras
+estás conectado. Con estos hosts:</p>
+<ul>
+    <li>El ancho y el alto son solo el tamaño inicial.</li>
+    <li>Puedes cambiar libremente el tamaño de la ventana de sesión. Después, el host ajusta el
+        escritorio al nuevo tamaño, de modo que la imagen se muestra siempre a su tamaño real,
+        píxel a píxel.</li>
+    <li>La ventana no tiene proporciones fijas, y los comandos de escala del menú Ventana no están
+        disponibles.</li>
+</ul>
+
+<h3>Hosts con un tamaño de escritorio fijo</h3>
+<p>Las versiones antiguas de Windows y muchos otros hosts mantienen el escritorio con el mismo
+tamaño durante toda la sesión. Con estos hosts:</p>
+<ul>
+    <li>El escritorio mantiene el ancho y el alto con los que empezó.</li>
+    <li>Redeep escala la imagen a la ventana. Al cambiar el tamaño de la ventana, esta conserva las
+        proporciones del escritorio, así que la imagen nunca se deforma.</li>
+    <li>Selecciona <span class="ui">Ventana &gt; Restablecer escala al 100 %</span> para ver el
+        escritorio píxel a píxel, si cabe en tu pantalla. <span class="ui">Aumentar escala</span>
+        y <span class="ui">Reducir escala</span> cambian el tamaño en pasos del 10 %.</li>
+    <li>Si la imagen se ve borrosa, elige un ancho y un alto más parecidos al tamaño con el que
+        usas la ventana.</li>
+</ul>
+
+<h3>Cuando el host elige el tamaño</h3>
+<p>Un host también puede usar un tamaño distinto del solicitado. Por ejemplo, si te conectas a
+la sesión de alguien que ya está trabajando en un ordenador, obtienes el tamaño de la pantalla de
+ese ordenador. Redeep abre entonces la ventana con el tamaño que usa el host.</p>
+
+<a name="accept-certificates"></a>
+<h2>Aceptar automáticamente cualquier certificado de servidor (no seguro)</h2>
+<p>Al conectarte, el host presenta un certificado que demuestra su identidad. Normalmente,
+Redeep solo acepta un certificado si tu Mac puede comprobarlo o si ya confiaste en él antes. Si
+no, Redeep muestra el certificado y te pregunta si confías en él. Consulta
+<a href="index.html#certificates">Verificar el certificado de un host</a>.</p>
+<p>Si seleccionas esta opción, Redeep omite esa comprobación para esta conexión. Acepta
+cualquier certificado que presente el host, sin preguntar, y lo recuerda como de confianza.
+Esto incluye un certificado distinto del que el host presentaba antes.</p>
+
+<div class="box warning">
+<p><strong>Por qué es arriesgado:</strong> con esta opción, Redeep no puede distinguir el host
+auténtico de un impostor. Cualquiera que pueda interceptar tu tráfico de red, por ejemplo en una
+red Wi-Fi pública o en una red comprometida, puede hacerse pasar por el host sin que lo notes.
+Podría entonces capturar tu contraseña, y ver y modificar todo lo que haces en la sesión.</p>
+</div>
+<p>Deja esta opción desactivada. Cuando Redeep te pregunte por un certificado, verifícalo una
+vez y elige <span class="ui">Confiar siempre</span>: no te volverá a preguntar y conservarás la
+protección. Plantéate activarla solo para ordenadores de prueba en una red que controles por
+completo.</p>
+<p>Los certificados aceptados mientras la opción estaba activada siguen siendo de confianza
+después de desactivarla. Para que Redeep vuelva a comprobar un host, elimina su archivo como se
+describe en <a href="index.html#data">Dónde guarda Redeep tus datos</a>.</p>
+
+<a name="admin-session"></a>
+<h2>Conectarse a la sesión de administración (/admin)</h2>
+<p>Solicita al host su sesión de administración, como la opción <code>/admin</code> del cliente
+de Escritorio remoto de Microsoft.</p>
+<ul>
+    <li>En Windows Server, es una sesión para administrar el servidor. No usa una licencia de
+        Servicios de Escritorio remoto y no cuenta para el límite de conexiones. <em>No</em> es la
+        sesión que se ve en la pantalla del propio servidor.</li>
+    <li>En Windows para equipos de escritorio, como Windows 11, solo hay una sesión de todos
+        modos, y esta opción no cambia nada.</li>
+</ul>
+<p>Deja esta opción desactivada, salvo que administres un servidor con Servicios de Escritorio
+remoto.</p>
+</body>
+</html>

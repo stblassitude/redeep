@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+    <meta charset="utf-8">
+    <title>Redeep 帮助</title>
+    <meta name="AppleTitle" content="Redeep 帮助">
+    <meta name="description" content="从 Mac 连接到 Windows 桌面和其他 RDP 主机。">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="redeep-help"></a>
+<h1>Redeep 帮助</h1>
+<p class="lead">Redeep 可将你的 Mac 连接到 Windows 桌面以及其他提供远程桌面（RDP）的电脑。远程桌面会显示在
+Mac 上的一个窗口中，你的鼠标、键盘和剪贴板都可以与它配合使用。</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#connections">存储和打开连接</a></li>
+    <li><a href="#session-window">在会话窗口中工作</a></li>
+    <li><a href="#keyboard">键盘、鼠标和剪贴板</a></li>
+    <li><a href="#certificates">验证主机的证书</a></li>
+    <li><a href="#data">Redeep 将你的数据存放在哪里</a></li>
+    <li><a href="#limitations">Redeep 不支持的功能</a></li>
+    <li><a href="connection-settings.html">连接设置</a>——所有选项的说明</li>
+</ul>
+</nav>
+
+<a name="connections"></a>
+<h2>存储和打开连接</h2>
+<p><span class="ui">连接</span>窗口列出你要连接的电脑。</p>
+<ul>
+    <li>要添加电脑，请点按<span class="ui">添加</span>，然后至少输入主机名或 IP 地址。其他选项请参阅<a
+        href="connection-settings.html">连接设置</a>。</li>
+    <li>要进行连接，请连按该连接，或者选择它后点按<span class="ui">连接</span>。</li>
+    <li>要更改或移除连接，请选择它，然后点按<span class="ui">编辑</span>或<span class="ui">删除</span>。</li>
+</ul>
+<p>每个连接都会在各自的窗口中打开。如果窗口已打开，Redeep 会将其移到最前面，而不会再次连接。在建立连接期间，窗口会显示进度；如果连接失败，则会显示原因。关闭窗口即可断开连接。</p>
+
+<a name="session-window"></a>
+<h2>在会话窗口中工作</h2>
+<p>会话窗口会以远程桌面的大小打开，必要时会缩小以适合你的屏幕。调整窗口大小时会发生什么取决于主机：</p>
+<ul>
+    <li><strong>可以更改桌面大小的主机</strong>（当前版本的 Windows）：远程桌面会采用窗口的大小。你可以随意调整窗口大小，主机会相应调整其桌面。</li>
+    <li><strong>所有其他主机：</strong>桌面保持其大小，Redeep 会将画面缩放到窗口大小。窗口会保持桌面的比例。使用<span
+        class="ui">窗口 &gt; 将比例重置为 100%</span>、<span class="ui">放大比例</span>和<span
+        class="ui">缩小比例</span>可逐级更改比例。</li>
+</ul>
+<p>Redeep 会自动选择合适的行为。<a href="connection-settings.html#screen-size">屏幕大小</a>中更详细地介绍了这两种方式。</p>
+<p>要使用整个屏幕，请点按窗口标题栏中的绿色按钮，或者按下 <kbd>Control</kbd>-<kbd>Command</kbd>-<kbd>F</kbd>。全屏也算作调整大小：桌面会像在窗口中一样进行适应或缩放。</p>
+
+<a name="keyboard"></a>
+<h2>键盘、鼠标和剪贴板</h2>
+<ul>
+    <li>你键入的按键会发送到远程电脑，并使用主机上设置的键盘布局。</li>
+    <li>使用 Command 键的快捷键（例如 <kbd>Command</kbd>-<kbd>Q</kbd> 或 <kbd>Command</kbd>-<kbd>Tab</kbd>）保留在你的 Mac 上。</li>
+    <li>要发送 Ctrl-Alt-Del，请按下 <kbd>Fn</kbd>-<kbd>Control</kbd>-<kbd>Option</kbd>-<kbd>Delete</kbd>。</li>
+    <li>在 Mac 上拷贝的文本可以粘贴到远程电脑上，反之亦然。</li>
+</ul>
+
+<a name="certificates"></a>
+<h2>验证主机的证书</h2>
+<p>证书用于证明你连接的是你想要连接的电脑，而不是冒充它的人。大多数 Windows 电脑使用自己创建的证书，你的 Mac
+无法自行检查此类证书。首次连接到此类主机时，Redeep 会显示证书并请你做出选择：</p>
+<dl>
+    <dt>始终信任</dt>
+    <dd>连接并记住该证书：在该主机的证书更改之前，Redeep 不会再次询问。</dd>
+    <dt>信任一次</dt>
+    <dd>仅本次连接；Redeep 下次会再次询问。</dd>
+    <dt>取消</dt>
+    <dd>不连接。</dd>
+</dl>
+<p>为确保安全，请将 Redeep 显示的指纹与主机上的指纹进行比较。在 Windows 上，以下 PowerShell
+命令会以相同格式（以连字符代替冒号）显示远程桌面证书的指纹：</p>
+<p class="box"><code>Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | ForEach-Object {
+[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($_.RawData)) }</code></p>
+<div class="box warning">
+<p><strong>如果 Redeep 提示证书已更改，</strong>则说明主机现在提供的证书与你之前信任的证书不同。如果主机的证书已续订或电脑已重新安装，这是正常的。否则，这可能意味着有人正在截获连接。只有在你知道证书为何更改时才继续。</p>
+</div>
+<p>你也可以为某个连接关闭这些检查；<a href="connection-settings.html#accept-certificates">自动接受任何服务器证书</a>中说明了这样做为何有风险。</p>
+
+<a name="data"></a>
+<h2>Redeep 将你的数据存放在哪里</h2>
+<ul>
+    <li><strong>连接</strong>存储在 Redeep 的偏好设置中。</li>
+    <li><strong>密码</strong>存放在你的登录钥匙串中，你可以在“钥匙串访问”中看到它们，名称为“Redeep: 〈连接名称〉”。</li>
+    <li><strong>受信任的证书</strong>存放在
+        <code>~/Library/Application Support/com.stblassitude.redeep/FreeRDP/server</code>
+        中，每个主机和端口对应一个文件。要让 Redeep 忘记某个证书，请删除其文件；下次连接时 Redeep 会再次询问。</li>
+</ul>
+<p>要检查是否有更新版本的 Redeep，请选取<span class="ui">帮助 &gt; 检查更新…</span>。</p>
+
+<a name="limitations"></a>
+<h2>Redeep 不支持的功能</h2>
+<p>Redeep 会显示远程桌面，并传递你的鼠标、键盘和剪贴板文本。远程桌面还能做更多事情，但 Redeep 不支持以下功能：</p>
+<ul>
+    <li><strong>声音：</strong>没有来自远程电脑的音频，也不支持麦克风。</li>
+    <li><strong>设备：</strong>无法与远程电脑共享文件夹或磁盘、打印机、智能卡、串行端口、摄像头或其他 USB 设备。</li>
+    <li><strong>文本以外的剪贴板内容：</strong>无法在 Mac 和远程电脑之间拷贝文件和图像。</li>
+    <li><strong>多个显示器：</strong>远程桌面始终显示在一个窗口中，位于一个显示器上。</li>
+    <li><strong>RemoteApp：</strong>远程程序无法显示为独立的窗口；你始终会看到整个桌面。</li>
+    <li><strong>视频和图形加速：</strong>不支持 H.264 视频和重定向的视频播放。快速变化的内容（例如视频）可能不够流畅，并会占用更多网络带宽。</li>
+    <li><strong>触控和触控笔输入，</strong>以及共享你的位置。</li>
+    <li><strong>通过远程桌面网关进行的连接、</strong>使用 Microsoft Entra ID 登录以及更快的 UDP 传输。Redeep 通过 TCP 直接连接到主机。</li>
+    <li><strong>远程协助</strong>会话。</li>
+    <li><strong>交互式登录：</strong>Redeep 使用连接中存储的用户名和密码登录。如果缺少它们或它们不正确，Redeep 不会询问，也无法更改已过期的密码。</li>
+    <li><strong>连接中断后自动重新连接：</strong>请从“连接”窗口重新连接。</li>
+</ul>
+</body>
+</html>

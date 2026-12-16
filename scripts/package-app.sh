@@ -53,21 +53,38 @@ cp "$REPO_ROOT/scripts/Info.plist" "$CONTENTS/Info.plist"
 mkdir -p "$CONTENTS/Resources"
 cp "$REPO_ROOT/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
 
+# 4a. Translations of the menus and windows: compile the String Catalog into
+#     one <language>.lproj/Localizable.strings per language.
+echo "==> Compiling translations"
+xcrun xcstringstool compile "$REPO_ROOT/Resources/Localization/Localizable.xcstrings" \
+  --output-directory "$CONTENTS/Resources"
+# English is the catalog's source language and gets no file of its own; an
+# en.lproj folder still marks it as a localization of the app, so English
+# users are not served the first translation macOS happens to find.
+mkdir -p "$CONTENTS/Resources/en.lproj"
+
 # 4b. Help: the pages in Resources/Help, packaged as an Apple Help Book, so
 #     Tips and the Help menu's search find them. The app's own Help window
 #     shows the same pages, from the help book. The book is versioned like
 #     the app; its indexes (anchors for Tips, Core Spotlight for search) are
-#     generated here, not committed.
+#     generated here, not committed. Each language has its own .lproj folder,
+#     with its own indexes and its own book title (the page's AppleTitle);
+#     the stylesheet is shared.
 echo "==> Building the help book"
 HELP_BOOK="$CONTENTS/Resources/Redeep.help"
-HELP_LPROJ="$HELP_BOOK/Contents/Resources/en.lproj"
-mkdir -p "$HELP_LPROJ"
+HELP_RESOURCES="$HELP_BOOK/Contents/Resources"
+mkdir -p "$HELP_RESOURCES"
 cp "$REPO_ROOT/scripts/HelpBook-Info.plist" "$HELP_BOOK/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$HELP_BOOK/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$HELP_BOOK/Contents/Info.plist"
-cp -R "$REPO_ROOT/Resources/Help/" "$HELP_LPROJ/"
-hiutil -I lsm -Caf "$HELP_LPROJ/Redeep.helpindex" "$HELP_LPROJ"
-hiutil -I corespotlight -Caf "$HELP_LPROJ/Redeep.cshelpindex" -l en "$HELP_LPROJ"
+cp -R "$REPO_ROOT/Resources/Help/" "$HELP_RESOURCES/"
+for lproj in "$HELP_RESOURCES"/*.lproj; do
+  lang="$(basename "$lproj" .lproj)"
+  title="$(sed -n 's/.*<meta name="AppleTitle" content="\([^"]*\)".*/\1/p' "$lproj/index.html")"
+  printf '"HPDBookTitle" = "%s";\n' "${title:-Redeep Help}" > "$lproj/InfoPlist.strings"
+  hiutil -I lsm -Caf "$lproj/Redeep.helpindex" "$lproj"
+  hiutil -I corespotlight -Caf "$lproj/Redeep.cshelpindex" -l "$lang" "$lproj"
+done
 
 # 5. Fix rpaths -----------------------------------------------------------------
 #    Point the executable at its own Frameworks directory.

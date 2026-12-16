@@ -103,7 +103,7 @@ final class UpdateController: ObservableObject {
                 }
             } catch {
                 guard !Task.isCancelled, userInitiated else { return }
-                phase = .failed("The update check failed. \(error.localizedDescription)")
+                phase = .failed(String(localized: "The update check failed. \(error.localizedDescription)"))
             }
         }
     }
@@ -136,11 +136,11 @@ final class UpdateController: ObservableObject {
 
     func downloadAndInstall(_ release: GitHubRelease, version: AppVersion) {
         guard let archive = release.macOSArchive else {
-            phase = .failed("The release \(version) has no macOS download.")
+            phase = .failed(String(localized: "The release \(version) has no macOS download."))
             return
         }
         guard let checksums = release.checksums else {
-            phase = .failed("The release \(version) has no checksums, so the download cannot be verified.")
+            phase = .failed(String(localized: "The release \(version) has no checksums, so the download cannot be verified."))
             return
         }
         work?.cancel()
@@ -245,19 +245,19 @@ final class UpdateController: ObservableObject {
         var errorDescription: String? {
             switch self {
             case .checksumMissing(let name):
-                return "The release's checksum list does not include \(name)."
+                return String(localized: "The release's checksum list does not include \(name).")
             case .checksumMismatch:
-                return "The download is damaged: its checksum does not match the release."
+                return String(localized: "The download is damaged: its checksum does not match the release.")
             case .extractionFailed:
-                return "The downloaded archive could not be unpacked."
+                return String(localized: "The downloaded archive could not be unpacked.")
             case .noAppInArchive:
-                return "The downloaded archive does not contain Redeep.app."
+                return String(localized: "The downloaded archive does not contain Redeep.app.")
             case .wrongBundle(let identifier):
-                return "The downloaded app has the wrong identifier (\(identifier))."
+                return String(localized: "The downloaded app has the wrong identifier (\(identifier)).")
             case .wrongVersion(let found, let expected):
-                return "The downloaded app is version \(found), not \(expected)."
+                return String(localized: "The downloaded app is version \(found), not \(expected).")
             case .signatureInvalid(let detail):
-                return "The downloaded app's code signature is not valid. \(detail)"
+                return String(localized: "The downloaded app's code signature is not valid. \(detail)")
             }
         }
     }
@@ -312,14 +312,14 @@ final class UpdateController: ObservableObject {
         var staticCode: SecStaticCode?
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &staticCode) == errSecSuccess,
               let staticCode
-        else { throw InstallError.signatureInvalid("The app is not signed.") }
+        else { throw InstallError.signatureInvalid(String(localized: "The app is not signed.")) }
 
         var requirement: SecRequirement?
         if let team = teamIdentifier(of: Bundle.main.bundleURL) {
             let text = "anchor apple generic and identifier \"\(identifier)\" "
                 + "and certificate leaf[subject.OU] = \"\(team)\""
             guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess else {
-                throw InstallError.signatureInvalid("The signing requirement could not be built.")
+                throw InstallError.signatureInvalid(String(localized: "The signing requirement could not be built."))
             }
         }
 
@@ -327,7 +327,7 @@ final class UpdateController: ObservableObject {
         var error: Unmanaged<CFError>?
         let status = SecStaticCodeCheckValidityWithErrors(staticCode, flags, requirement, &error)
         guard status == errSecSuccess else {
-            let detail = error?.takeRetainedValue().localizedDescription ?? "Status \(status)."
+            let detail = error?.takeRetainedValue().localizedDescription ?? String(localized: "Status \(status).")
             throw InstallError.signatureInvalid(detail)
         }
     }
@@ -382,7 +382,7 @@ final class UpdateController: ObservableObject {
             let hosting = NSHostingController(rootView: UpdateView(controller: self))
             hosting.sizingOptions = [.preferredContentSize]
             let window = NSWindow(contentViewController: hosting)
-            window.title = "Software Update"
+            window.title = String(localized: "Software Update")
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.delegate = WindowCloseObserver.shared

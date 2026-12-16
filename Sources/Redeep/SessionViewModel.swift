@@ -22,7 +22,7 @@ final class SessionViewModel: ObservableObject {
     /// small under the message for troubleshooting.
     @Published private(set) var errorDetail: String?
     /// What the connection attempt is doing right now, for the status panel.
-    @Published private(set) var statusText = "Connecting…"
+    @Published private(set) var statusText = String(localized: "Connecting…")
     /// Whether the host supports dynamic framebuffer resizing (resizable mode).
     @Published private(set) var resizeSupported = false
     /// The desktop size the host actually uses. Starts as the requested size
@@ -103,7 +103,7 @@ final class SessionViewModel: ObservableObject {
 
         errorMessage = nil
         errorDetail = nil
-        statusText = "Connecting to \(connection.hostname)…"
+        statusText = String(localized: "Connecting to \(connection.hostname)…")
         phase = .connecting
         isConnected = false
 
@@ -122,7 +122,7 @@ final class SessionViewModel: ObservableObject {
             self.errorDetail = error.name
         }
         session.onLogOnError = { [weak self] data, type in
-            self?.errorMessage = "Logon failed (error \(data), type \(type))."
+            self?.errorMessage = String(localized: "Logon failed (error \(data), type \(type)).")
         }
         session.onResizeSupported = { [weak self] supported in
             self?.resizeSupported = supported
@@ -136,7 +136,7 @@ final class SessionViewModel: ObservableObject {
             self.certificateReply?(.reject)
             self.certificateReply = reply
             self.pendingCertificate = info
-            self.statusText = "Verifying certificate…"
+            self.statusText = String(localized: "Verifying certificate…")
         }
 
         // Clipboard redirection: the bridge observes the pasteboard and pushes
@@ -160,7 +160,7 @@ final class SessionViewModel: ObservableObject {
         let reply = certificateReply
         certificateReply = nil
         pendingCertificate = nil
-        statusText = "Connecting to \(connection.hostname)…"
+        statusText = String(localized: "Connecting to \(connection.hostname)…")
         reply?(decision)
     }
 
@@ -183,8 +183,8 @@ final class SessionViewModel: ObservableObject {
         switch state {
         case .connecting, .authenticating:
             statusText = state == .authenticating
-                ? "Authenticating…"
-                : "Connecting to \(connection.hostname)…"
+                ? String(localized: "Authenticating…")
+                : String(localized: "Connecting to \(connection.hostname)…")
             phase = .connecting
             isConnected = false
         case .connected:
@@ -196,7 +196,7 @@ final class SessionViewModel: ObservableObject {
             }
             phase = .connected
             isConnected = true
-            statusText = "Starting the session…"
+            statusText = String(localized: "Starting the session…")
             if frameSeen {
                 scheduleSettle()
             }
@@ -212,7 +212,7 @@ final class SessionViewModel: ObservableObject {
         case .failed:
             pendingCertificate = nil
             certificateReply = nil
-            errorMessage = errorMessage ?? "Connection failed. Check the hostname and credentials."
+            errorMessage = errorMessage ?? String(localized: "Connection failed. Check the hostname and credentials.")
             phase = .failed
             isConnected = false
         }

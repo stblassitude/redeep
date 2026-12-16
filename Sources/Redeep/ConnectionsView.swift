@@ -78,7 +78,7 @@ struct ConnectionsView: View {
                 pendingDelete = nil
             }
         } message: {
-            Text(pendingDelete.map { "Remove “\($0.displayName)” from your list?" } ?? "")
+            Text(pendingDelete.map { String(localized: "Remove “\($0.displayName)” from your list?") } ?? "")
         }
     }
 

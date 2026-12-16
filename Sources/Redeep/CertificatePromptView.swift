@@ -49,7 +49,7 @@ struct CertificatePromptView: View {
                     }
                     detailRow("Subject", certificate.subject)
                     detailRow("Issuer", certificate.issuer)
-                    detailRow(certificate.previous == nil ? "Fingerprint" : "New fingerprint",
+                    detailRow(certificate.previous == nil ? LocalizedStringKey("Fingerprint") : LocalizedStringKey("New fingerprint"),
                               certificate.fingerprint, monospaced: true)
                     if let previous = certificate.previous {
                         Divider().gridCellColumns(2)
@@ -81,27 +81,23 @@ struct CertificatePromptView: View {
 
     private var title: String {
         if certificate.hasChanged {
-            return "The certificate has changed"
+            return String(localized: "The certificate has changed")
         }
         if certificate.isGateway {
-            return "Verify the gateway's certificate"
+            return String(localized: "Verify the gateway's certificate")
         }
-        return "Verify the server's certificate"
+        return String(localized: "Verify the server's certificate")
     }
 
     private var explanation: String {
         if certificate.hasChanged {
-            return "The certificate presented by \(certificate.host) differs from the one you trusted before. "
-                + "This happens when the host's certificate is renewed, but it can also mean that someone "
-                + "is intercepting the connection. Only continue if you know why it changed."
+            return String(localized: "The certificate presented by \(certificate.host) differs from the one you trusted before. This happens when the host's certificate is renewed, but it can also mean that someone is intercepting the connection. Only continue if you know why it changed.")
         }
-        return "Redeep cannot verify the identity of \(certificate.host): its certificate is not signed by "
-            + "a trusted authority. Windows hosts use such a self-signed certificate by default. "
-            + "Compare the fingerprint with the one shown on the host before you trust it."
+        return String(localized: "Redeep cannot verify the identity of \(certificate.host): its certificate is not signed by a trusted authority. Windows hosts use such a self-signed certificate by default. Compare the fingerprint with the one shown on the host before you trust it.")
     }
 
     @ViewBuilder
-    private func detailRow(_ label: String, _ value: String, monospaced: Bool = false) -> some View {
+    private func detailRow(_ label: LocalizedStringKey, _ value: String, monospaced: Bool = false) -> some View {
         GridRow {
             Text(label)
                 .foregroundStyle(.secondary)

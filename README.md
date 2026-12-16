@@ -51,6 +51,11 @@ Windows (or other RDP) desktop over the network, renders the session into an
   dialog), HTML pages in `Resources/Help` shown with WebKit. The packaged app
   also carries them as an Apple Help Book, so Tips and the Help menu's search
   find them
+- Languages: English, German, French, Spanish, Portuguese (Brazil), Italian,
+  Simplified Chinese and Japanese, for the menus, windows and help. Redeep
+  follows the language set in System Settings (General → Language & Region,
+  or per app under Applications). Development builds (`swift run`) are
+  English only
 - Auto-logon with stored credentials
 - About window (Redeep menu → About Redeep): app version, a link to the GitHub
   repository, and the version of the linked FreeRDP library
@@ -125,8 +130,32 @@ open Redeep.app
 ```
 
 This builds a release binary, assembles `Redeep.app` (executable + vendored
-dylibs in `Contents/Frameworks/` + Info.plist + app icon), fixes the rpath,
+dylibs in `Contents/Frameworks/` + Info.plist + app icon + translations +
+help book), fixes the rpath,
 and ad-hoc codesigns the bundle.
+
+The menus and windows are translated in the String Catalog
+`Resources/Localization/Localizable.xcstrings`; the script compiles it into
+`Contents/Resources/<language>.lproj`. The help pages are in
+`Resources/Help/<language>.lproj` (with the stylesheet shared in
+`Resources/Help`); the script packages them as the help book and builds its
+search indexes for each language.
+
+After adding or changing text in the app, update the catalog's list of
+strings, then translate the new ones (in Xcode, or by editing the JSON):
+
+```sh
+swift build --build-path /tmp/redeep-strings \
+  -Xswiftc -emit-localized-strings \
+  -Xswiftc -emit-localized-strings-path -Xswiftc /tmp/redeep-strings/strings
+xcrun xcstringstool sync Resources/Localization/Localizable.xcstrings \
+  --stringsdata /tmp/redeep-strings/strings/*.stringsdata
+```
+
+Text the user sees must be a literal SwiftUI text (`Text("…")`, a button
+title) or go through `String(localized:)`; strings built any other way are
+not translated. A change to a help page needs the same change in each
+language's copy; the anchors (`<a name>`) must stay the same in all of them.
 
 The app icon is generated from `Resources/redeep.svg` — after editing the SVG,
 regenerate `Resources/AppIcon.icns` with `scripts/make-icon.sh`

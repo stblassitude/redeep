@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Aide Redeep</title>
+    <meta name="AppleTitle" content="Aide Redeep">
+    <meta name="description" content="Se connecter depuis le Mac à des bureaux Windows et à d’autres hôtes RDP.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="redeep-help"></a>
+<h1>Aide Redeep</h1>
+<p class="lead">Redeep connecte votre Mac à des bureaux Windows et à d’autres ordinateurs qui
+proposent le Bureau à distance (RDP). Le bureau distant apparaît dans une fenêtre sur votre Mac,
+et votre souris, votre clavier et votre presse-papiers fonctionnent avec lui.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#connections">Enregistrer et ouvrir des connexions</a></li>
+    <li><a href="#session-window">Travailler dans une fenêtre de session</a></li>
+    <li><a href="#keyboard">Clavier, souris et presse-papiers</a></li>
+    <li><a href="#certificates">Vérifier le certificat d’un hôte</a></li>
+    <li><a href="#data">Où Redeep conserve vos données</a></li>
+    <li><a href="#limitations">Ce que Redeep ne fait pas</a></li>
+    <li><a href="connection-settings.html">Réglages de connexion</a> — toutes les options
+        expliquées</li>
+</ul>
+</nav>
+
+<a name="connections"></a>
+<h2>Enregistrer et ouvrir des connexions</h2>
+<p>La fenêtre <span class="ui">Connexions</span> répertorie les ordinateurs auxquels vous vous
+connectez.</p>
+<ul>
+    <li>Pour en ajouter un, cliquez sur <span class="ui">Ajouter</span> et saisissez au moins le
+        nom d’hôte ou l’adresse IP. Les autres options sont décrites dans
+        <a href="connection-settings.html">Réglages de connexion</a>.</li>
+    <li>Pour vous connecter, double-cliquez sur la connexion, ou sélectionnez-la et cliquez sur
+        <span class="ui">Se connecter</span>.</li>
+    <li>Pour modifier ou supprimer une connexion, sélectionnez-la et cliquez sur
+        <span class="ui">Modifier</span> ou <span class="ui">Supprimer</span>.</li>
+</ul>
+<p>Chaque connexion s’ouvre dans sa propre fenêtre. Si elle est déjà ouverte, Redeep la place
+au premier plan au lieu de se connecter une seconde fois. Pendant l’établissement de la
+connexion, la fenêtre en affiche la progression et, en cas d’échec, la raison. Fermez la fenêtre
+pour vous déconnecter.</p>
+
+<a name="session-window"></a>
+<h2>Travailler dans une fenêtre de session</h2>
+<p>La fenêtre de session s’ouvre à la taille du bureau distant, réduite si nécessaire pour tenir
+sur votre écran. Ce qui se passe lorsque vous la redimensionnez dépend de l’hôte&#160;:</p>
+<ul>
+    <li><strong>Hôtes capables de modifier la taille de leur bureau</strong> (versions
+        actuelles de Windows)&#160;: le bureau distant prend la taille de la fenêtre.
+        Redimensionnez librement la fenêtre, et l’hôte adapte son bureau.</li>
+    <li><strong>Tous les autres hôtes&#160;:</strong> le bureau garde sa taille, et Redeep met
+        l’image à l’échelle de la fenêtre. La fenêtre conserve les proportions du bureau.
+        Utilisez <span class="ui">Fenêtre &gt; Rétablir l’échelle à 100&#160;%</span>,
+        <span class="ui">Augmenter l’échelle</span> et <span class="ui">Réduire l’échelle</span>
+        pour modifier l’échelle par paliers.</li>
+</ul>
+<p>Redeep choisit automatiquement le bon comportement. La section
+<a href="connection-settings.html#screen-size">Taille de l’écran</a> les explique tous les deux
+en détail.</p>
+<p>Pour utiliser tout l’écran, cliquez sur le bouton vert dans la barre de titre de la fenêtre,
+ou appuyez sur <kbd>Contrôle</kbd>-<kbd>Commande</kbd>-<kbd>F</kbd>. Le plein écran compte comme
+un redimensionnement&#160;: le bureau s’adapte ou est mis à l’échelle comme dans une
+fenêtre.</p>
+
+<a name="keyboard"></a>
+<h2>Clavier, souris et presse-papiers</h2>
+<ul>
+    <li>Les touches que vous tapez sont envoyées à l’ordinateur distant, avec la disposition de
+        clavier réglée sur l’hôte.</li>
+    <li>Les raccourcis avec la touche Commande, comme <kbd>Commande</kbd>-<kbd>Q</kbd> ou
+        <kbd>Commande</kbd>-<kbd>Tab</kbd>, restent sur votre Mac.</li>
+    <li>Pour envoyer Ctrl-Alt-Suppr, appuyez sur
+        <kbd>Fn</kbd>-<kbd>Contrôle</kbd>-<kbd>Option</kbd>-<kbd>Supprimer</kbd>.</li>
+    <li>Le texte copié sur votre Mac peut être collé sur l’ordinateur distant, et
+        inversement.</li>
+</ul>
+
+<a name="certificates"></a>
+<h2>Vérifier le certificat d’un hôte</h2>
+<p>Un certificat prouve que vous êtes connecté à l’ordinateur auquel vous vouliez vous
+connecter, et non à quelqu’un qui se fait passer pour lui. La plupart des ordinateurs Windows
+utilisent un certificat qu’ils ont créé eux-mêmes, que votre Mac ne peut pas vérifier seul. La
+première fois que vous vous connectez à un tel hôte, Redeep affiche le certificat et vous demande
+de décider&#160;:</p>
+<dl>
+    <dt>Toujours faire confiance</dt>
+    <dd>Se connecter et mémoriser le certificat&#160;: Redeep ne redemandera pas pour cet hôte
+        tant que son certificat ne change pas.</dd>
+    <dt>Faire confiance une fois</dt>
+    <dd>Se connecter cette fois seulement&#160;; Redeep redemandera la prochaine fois.</dd>
+    <dt>Annuler</dt>
+    <dd>Ne pas se connecter.</dd>
+</dl>
+<p>Pour en être sûr, comparez l’empreinte affichée par Redeep avec celle de l’hôte. Sous
+Windows, cette commande PowerShell affiche l’empreinte du certificat du Bureau à distance sous
+la même forme (avec des tirets au lieu des deux-points)&#160;:</p>
+<p class="box"><code>Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | ForEach-Object {
+[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($_.RawData)) }</code></p>
+<div class="box warning">
+<p><strong>Si Redeep indique qu’un certificat a changé,</strong> l’hôte présente maintenant un
+certificat différent de celui auquel vous avez fait confiance. C’est normal si le certificat de
+l’hôte a été renouvelé ou si l’ordinateur a été réinstallé. Sinon, cela peut signifier que
+quelqu’un intercepte la connexion. Ne continuez que si vous savez pourquoi le certificat a
+changé.</p>
+</div>
+<p>Vous pouvez aussi désactiver ces vérifications pour une connexion&#160;; la section
+<a href="connection-settings.html#accept-certificates">Accepter automatiquement tout certificat
+de serveur</a> explique pourquoi c’est risqué.</p>
+
+<a name="data"></a>
+<h2>Où Redeep conserve vos données</h2>
+<ul>
+    <li>Les <strong>connexions</strong> sont enregistrées dans les préférences de Redeep.</li>
+    <li>Les <strong>mots de passe</strong> sont conservés dans votre trousseau de session, où
+        vous pouvez les voir dans Trousseaux d’accès sous le nom «&#160;Redeep&#160;:
+        <em>nom de la connexion</em>&#160;».</li>
+    <li>Les <strong>certificats fiables</strong> sont conservés dans
+        <code>~/Library/Application Support/com.stblassitude.redeep/FreeRDP/server</code>, un
+        fichier par hôte et par port. Pour que Redeep oublie un certificat, supprimez son
+        fichier&#160;; Redeep redemandera lors de la prochaine connexion.</li>
+</ul>
+<p>Pour savoir si une nouvelle version de Redeep est disponible, choisissez
+<span class="ui">Aide &gt; Rechercher les mises à jour…</span>.</p>
+
+<a name="limitations"></a>
+<h2>Ce que Redeep ne fait pas</h2>
+<p>Redeep affiche le bureau distant et transmet votre souris, votre clavier et le texte du
+presse-papiers. Le Bureau à distance offre bien plus, et Redeep ne prend pas en charge ces
+fonctionnalités&#160;:</p>
+<ul>
+    <li><strong>Son&#160;:</strong> pas de son provenant de l’ordinateur distant, et pas de
+        microphone.</li>
+    <li><strong>Appareils&#160;:</strong> pas de partage de dossiers ou de disques,
+        d’imprimantes, de cartes à puce, de ports série, de caméras ou d’autres appareils USB avec
+        l’ordinateur distant.</li>
+    <li><strong>Presse-papiers au-delà du texte&#160;:</strong> les fichiers et les images ne
+        peuvent pas être copiés entre votre Mac et l’ordinateur distant.</li>
+    <li><strong>Plusieurs écrans&#160;:</strong> le bureau distant apparaît toujours dans une
+        seule fenêtre, sur un seul écran.</li>
+    <li><strong>RemoteApp&#160;:</strong> les programmes distants ne peuvent pas apparaître dans
+        des fenêtres séparées&#160;; vous voyez toujours le bureau entier.</li>
+    <li><strong>Accélération vidéo et graphique&#160;:</strong> pas de vidéo H.264 ni de lecture
+        vidéo redirigée. Les contenus animés, comme les vidéos, peuvent être moins fluides et
+        consommer plus de bande passante.</li>
+    <li><strong>Saisie tactile et au stylet,</strong> et partage de votre position.</li>
+    <li><strong>Connexions via une passerelle Bureau à distance,</strong> connexion avec
+        Microsoft Entra ID et transport UDP plus rapide. Redeep se connecte directement à l’hôte,
+        via TCP.</li>
+    <li>Sessions d’<strong>Assistance à distance</strong>.</li>
+    <li><strong>Ouverture de session interactive&#160;:</strong> Redeep ouvre la session avec
+        le nom d’utilisateur et le mot de passe enregistrés dans la connexion. Il ne les demande
+        pas s’ils manquent ou sont erronés, et ne peut pas modifier un mot de passe expiré.</li>
+    <li><strong>Reconnexion automatique</strong> après une coupure&#160;: reconnectez-vous depuis
+        la fenêtre Connexions.</li>
+</ul>
+</body>
+</html>

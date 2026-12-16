@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Redeep-Hilfe</title>
+    <meta name="AppleTitle" content="Redeep-Hilfe">
+    <meta name="description" content="Vom Mac aus mit Windows-Desktops und anderen RDP-Hosts verbinden.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="redeep-help"></a>
+<h1>Redeep-Hilfe</h1>
+<p class="lead">Redeep verbindet deinen Mac mit Windows-Desktops und anderen Computern, die
+Remotedesktop (RDP) anbieten. Der entfernte Desktop erscheint in einem Fenster auf deinem Mac,
+und Maus, Tastatur und Zwischenablage funktionieren damit.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#connections">Verbindungen sichern und öffnen</a></li>
+    <li><a href="#session-window">In einem Sitzungsfenster arbeiten</a></li>
+    <li><a href="#keyboard">Tastatur, Maus und Zwischenablage</a></li>
+    <li><a href="#certificates">Das Zertifikat eines Hosts überprüfen</a></li>
+    <li><a href="#data">Wo Redeep deine Daten aufbewahrt</a></li>
+    <li><a href="#limitations">Was Redeep nicht kann</a></li>
+    <li><a href="connection-settings.html">Verbindungseinstellungen</a> – alle Optionen erklärt</li>
+</ul>
+</nav>
+
+<a name="connections"></a>
+<h2>Verbindungen sichern und öffnen</h2>
+<p>Das Fenster <span class="ui">Verbindungen</span> listet die Computer auf, mit denen du dich
+verbindest.</p>
+<ul>
+    <li>Um eine Verbindung hinzuzufügen, klicke auf <span class="ui">Hinzufügen</span> und gib
+        mindestens den Hostnamen oder die IP-Adresse ein. Die übrigen Optionen sind unter
+        <a href="connection-settings.html">Verbindungseinstellungen</a> beschrieben.</li>
+    <li>Um dich zu verbinden, doppelklicke auf die Verbindung oder wähle sie aus und klicke auf
+        <span class="ui">Verbinden</span>.</li>
+    <li>Um eine Verbindung zu ändern oder zu entfernen, wähle sie aus und klicke auf
+        <span class="ui">Bearbeiten</span> oder <span class="ui">Löschen</span>.</li>
+</ul>
+<p>Jede Verbindung öffnet sich in einem eigenen Fenster. Ist es bereits geöffnet, holt Redeep
+dieses Fenster nach vorne, statt ein zweites Mal zu verbinden. Während die Verbindung aufgebaut
+wird, zeigt das Fenster den Fortschritt an – und, falls es nicht klappt, den Grund. Schließe das
+Fenster, um die Verbindung zu trennen.</p>
+
+<a name="session-window"></a>
+<h2>In einem Sitzungsfenster arbeiten</h2>
+<p>Das Sitzungsfenster öffnet sich in der Größe des entfernten Desktops, bei Bedarf verkleinert,
+damit es auf deinen Bildschirm passt. Was beim Ändern der Fenstergröße passiert, hängt vom Host
+ab:</p>
+<ul>
+    <li><strong>Hosts, die ihre Desktopgröße ändern können</strong> (aktuelle Windows-Versionen):
+        Der entfernte Desktop übernimmt die Größe des Fensters. Ändere die Fenstergröße beliebig,
+        und der Host passt seinen Desktop an.</li>
+    <li><strong>Alle anderen Hosts:</strong> Der Desktop behält seine Größe, und Redeep skaliert
+        das Bild auf das Fenster. Das Fenster behält die Proportionen des Desktops. Mit
+        <span class="ui">Fenster &gt; Skalierung auf 100 % zurücksetzen</span>,
+        <span class="ui">Skalierung vergrößern</span> und
+        <span class="ui">Skalierung verkleinern</span> änderst du die Skalierung schrittweise.</li>
+</ul>
+<p>Redeep wählt das passende Verhalten automatisch. Unter
+<a href="connection-settings.html#screen-size">Bildschirmgröße</a> werden beide genauer
+erklärt.</p>
+<p>Um den ganzen Bildschirm zu nutzen, klicke auf die grüne Taste in der Titelleiste des Fensters
+oder drücke <kbd>Control</kbd>-<kbd>Befehl</kbd>-<kbd>F</kbd>. Der Vollbildmodus zählt als
+Größenänderung: Der Desktop passt sich an oder wird skaliert, genau wie in einem Fenster.</p>
+
+<a name="keyboard"></a>
+<h2>Tastatur, Maus und Zwischenablage</h2>
+<ul>
+    <li>Was du tippst, geht an den entfernten Computer, mit dem dort eingestellten
+        Tastaturlayout.</li>
+    <li>Kurzbefehle mit der Befehlstaste, etwa <kbd>Befehl</kbd>-<kbd>Q</kbd> oder
+        <kbd>Befehl</kbd>-<kbd>Tab</kbd>, bleiben auf deinem Mac.</li>
+    <li>Um Strg-Alt-Entf zu senden, drücke
+        <kbd>Fn</kbd>-<kbd>Control</kbd>-<kbd>Wahl</kbd>-<kbd>Rückschritt</kbd>.</li>
+    <li>Text, den du auf dem Mac kopierst, kannst du auf dem entfernten Computer einsetzen, und
+        umgekehrt.</li>
+</ul>
+
+<a name="certificates"></a>
+<h2>Das Zertifikat eines Hosts überprüfen</h2>
+<p>Ein Zertifikat belegt, dass du mit dem Computer verbunden bist, mit dem du dich verbinden
+wolltest – und nicht mit jemandem, der sich als dieser ausgibt. Die meisten Windows-Computer
+verwenden ein selbst erstelltes Zertifikat, das dein Mac nicht selbst prüfen kann. Wenn du dich
+zum ersten Mal mit einem solchen Host verbindest, zeigt Redeep das Zertifikat an und lässt dich
+entscheiden:</p>
+<dl>
+    <dt>Immer vertrauen</dt>
+    <dd>Verbinden und das Zertifikat merken: Redeep fragt für diesen Host erst wieder, wenn sich
+        sein Zertifikat ändert.</dd>
+    <dt>Einmal vertrauen</dt>
+    <dd>Nur dieses Mal verbinden; Redeep fragt beim nächsten Mal erneut.</dd>
+    <dt>Abbrechen</dt>
+    <dd>Nicht verbinden.</dd>
+</dl>
+<p>Um sicherzugehen, vergleiche den Fingerabdruck, den Redeep anzeigt, mit dem auf dem Host.
+Unter Windows zeigt dieser PowerShell-Befehl den Fingerabdruck des Remotedesktop-Zertifikats in
+derselben Form an (mit Bindestrichen statt Doppelpunkten):</p>
+<p class="box"><code>Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | ForEach-Object {
+[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($_.RawData)) }</code></p>
+<div class="box warning">
+<p><strong>Wenn Redeep meldet, dass sich ein Zertifikat geändert hat,</strong> legt der Host
+jetzt ein anderes Zertifikat vor als das, dem du vertraut hast. Das ist zu erwarten, wenn das
+Zertifikat des Hosts erneuert oder der Computer neu installiert wurde. Andernfalls kann es
+bedeuten, dass jemand die Verbindung abfängt. Fahre nur fort, wenn du weißt, warum sich das
+Zertifikat geändert hat.</p>
+</div>
+<p>Du kannst diese Prüfungen für eine Verbindung auch ausschalten; unter
+<a href="connection-settings.html#accept-certificates">Jedes Serverzertifikat automatisch
+akzeptieren</a> steht, warum das riskant ist.</p>
+
+<a name="data"></a>
+<h2>Wo Redeep deine Daten aufbewahrt</h2>
+<ul>
+    <li><strong>Verbindungen</strong> werden in den Einstellungen von Redeep gesichert.</li>
+    <li><strong>Passwörter</strong> liegen in deinem Anmeldeschlüsselbund. In der
+        Schlüsselbundverwaltung findest du sie als „Redeep: <em>Verbindungsname</em>“.</li>
+    <li><strong>Vertrauenswürdige Zertifikate</strong> liegen in
+        <code>~/Library/Application Support/com.stblassitude.redeep/FreeRDP/server</code>,
+        eine Datei pro Host und Port. Damit Redeep ein Zertifikat vergisst, lösche seine Datei;
+        Redeep fragt dann bei der nächsten Verbindung erneut.</li>
+</ul>
+<p>Um zu prüfen, ob eine neuere Version von Redeep verfügbar ist, wähle
+<span class="ui">Hilfe &gt; Nach Updates suchen …</span>.</p>
+
+<a name="limitations"></a>
+<h2>Was Redeep nicht kann</h2>
+<p>Redeep zeigt den entfernten Desktop an und gibt Maus, Tastatur und Text in der
+Zwischenablage weiter. Remotedesktop kann noch viel mehr; diese Funktionen unterstützt Redeep
+nicht:</p>
+<ul>
+    <li><strong>Ton:</strong> kein Ton vom entfernten Computer und kein Mikrofon.</li>
+    <li><strong>Geräte:</strong> keine Freigabe von Ordnern oder Laufwerken, Druckern,
+        Smartcards, seriellen Anschlüssen, Kameras oder anderen USB-Geräten für den entfernten
+        Computer.</li>
+    <li><strong>Zwischenablage über Text hinaus:</strong> Dateien und Bilder lassen sich nicht
+        zwischen deinem Mac und dem entfernten Computer kopieren.</li>
+    <li><strong>Mehrere Bildschirme:</strong> Der entfernte Desktop erscheint immer in einem
+        Fenster auf einem Bildschirm.</li>
+    <li><strong>RemoteApp:</strong> Entfernte Programme können nicht als eigene Fenster
+        erscheinen; du siehst immer den ganzen Desktop.</li>
+    <li><strong>Video- und Grafikbeschleunigung:</strong> kein H.264-Video und keine
+        umgeleitete Videowiedergabe. Schnell bewegte Inhalte wie Videos laufen möglicherweise
+        weniger flüssig und brauchen mehr Bandbreite.</li>
+    <li><strong>Touch- und Stifteingabe</strong> sowie die Freigabe deines Standorts.</li>
+    <li><strong>Verbindungen über ein Remotedesktopgateway,</strong> die Anmeldung mit Microsoft
+        Entra ID und der schnellere UDP-Transport. Redeep verbindet sich direkt über TCP mit dem
+        Host.</li>
+    <li><strong>Remoteunterstützung</strong>.</li>
+    <li><strong>Interaktive Anmeldung:</strong> Redeep meldet sich mit dem Benutzernamen und
+        Passwort an, die in der Verbindung gesichert sind. Fehlen sie oder sind sie falsch, fragt
+        Redeep nicht danach, und ein abgelaufenes Passwort kann Redeep nicht ändern.</li>
+    <li><strong>Automatisches erneutes Verbinden,</strong> wenn die Verbindung abbricht:
+        Verbinde dich erneut über das Fenster „Verbindungen“.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <title>Redeep ヘルプ</title>
+    <meta name="AppleTitle" content="Redeep ヘルプ">
+    <meta name="description" content="Mac から Windows デスクトップやその他の RDP ホストに接続します。">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="redeep-help"></a>
+<h1>Redeep ヘルプ</h1>
+<p class="lead">Redeep は、Mac を Windows デスクトップや、リモートデスクトップ（RDP）に対応したその他のコンピュータに接続します。リモートデスクトップは
+Mac のウインドウに表示され、マウス、キーボード、クリップボードをそのまま使えます。</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#connections">接続を保存して開く</a></li>
+    <li><a href="#session-window">セッションウインドウで作業する</a></li>
+    <li><a href="#keyboard">キーボード、マウス、クリップボード</a></li>
+    <li><a href="#certificates">ホストの証明書を確認する</a></li>
+    <li><a href="#data">Redeep がデータを保管する場所</a></li>
+    <li><a href="#limitations">Redeep が対応していない機能</a></li>
+    <li><a href="connection-settings.html">接続設定</a> — すべてのオプションの説明</li>
+</ul>
+</nav>
+
+<a name="connections"></a>
+<h2>接続を保存して開く</h2>
+<p><span class="ui">接続</span>ウインドウには、接続先のコンピュータが一覧表示されます。</p>
+<ul>
+    <li>追加するには、<span class="ui">追加</span>をクリックし、少なくともホスト名または IP アドレスを入力します。その他のオプションについては、<a
+        href="connection-settings.html">接続設定</a>を参照してください。</li>
+    <li>接続するには、接続をダブルクリックするか、接続を選択して<span class="ui">接続</span>をクリックします。</li>
+    <li>接続を変更または削除するには、接続を選択して<span class="ui">編集</span>または<span class="ui">削除</span>をクリックします。</li>
+</ul>
+<p>各接続はそれぞれ専用のウインドウで開きます。すでに開いている場合は、もう一度接続する代わりに、そのウインドウが最前面に表示されます。接続の確立中は、ウインドウに進行状況が表示され、失敗した場合はその理由が表示されます。接続を切断するには、ウインドウを閉じます。</p>
+
+<a name="session-window"></a>
+<h2>セッションウインドウで作業する</h2>
+<p>セッションウインドウはリモートデスクトップのサイズで開き、必要に応じて画面に収まるように縮小されます。ウインドウのサイズを変更したときの動作は、ホストによって異なります：</p>
+<ul>
+    <li><strong>デスクトップのサイズを変更できるホスト</strong>（現行バージョンの Windows）：リモートデスクトップがウインドウのサイズに合わせて変わります。ウインドウのサイズを自由に変更すると、ホストがデスクトップを合わせます。</li>
+    <li><strong>その他のすべてのホスト：</strong>デスクトップのサイズは変わらず、Redeep が画像をウインドウに合わせて拡大／縮小します。ウインドウはデスクトップの縦横比を保ちます。<span
+        class="ui">ウインドウ &gt; 拡大／縮小を 100% にリセット</span>、<span class="ui">拡大</span>、<span
+        class="ui">縮小</span>を使うと、段階的に倍率を変更できます。</li>
+</ul>
+<p>Redeep は適切な動作を自動的に選択します。どちらの動作についても、<a href="connection-settings.html#screen-size">画面サイズ</a>で詳しく説明しています。</p>
+<p>画面全体を使うには、ウインドウのタイトルバーにある緑色のボタンをクリックするか、<kbd>Control</kbd>-<kbd>Command</kbd>-<kbd>F</kbd>
+キーを押します。フルスクリーンもサイズ変更として扱われ、ウインドウの場合と同じようにデスクトップが調整または拡大／縮小されます。</p>
+
+<a name="keyboard"></a>
+<h2>キーボード、マウス、クリップボード</h2>
+<ul>
+    <li>入力したキーは、ホストで設定されているキーボードレイアウトでリモートコンピュータに送信されます。</li>
+    <li><kbd>Command</kbd>-<kbd>Q</kbd> や <kbd>Command</kbd>-<kbd>Tab</kbd> など、Command キーを使ったショートカットは Mac で処理されます。</li>
+    <li>Ctrl-Alt-Del を送信するには、<kbd>Fn</kbd>-<kbd>Control</kbd>-<kbd>Option</kbd>-<kbd>Delete</kbd> キーを押します。</li>
+    <li>Mac でコピーしたテキストをリモートコンピュータでペーストでき、その逆も可能です。</li>
+</ul>
+
+<a name="certificates"></a>
+<h2>ホストの証明書を確認する</h2>
+<p>証明書は、接続しようとしたコンピュータに接続していること、つまりそのコンピュータになりすました誰かではないことを証明するものです。ほとんどの Windows
+コンピュータは自分で作成した証明書を使っており、Mac 単独ではその証明書を確認できません。このようなホストに初めて接続するとき、Redeep は証明書を表示し、どうするかを尋ねます：</p>
+<dl>
+    <dt>常に信頼</dt>
+    <dd>接続し、証明書を記憶します。このホストの証明書が変更されるまで、Redeep は再度確認しません。</dd>
+    <dt>今回のみ信頼</dt>
+    <dd>今回だけ接続します。次回、Redeep はもう一度確認します。</dd>
+    <dt>キャンセル</dt>
+    <dd>接続しません。</dd>
+</dl>
+<p>確実を期すには、Redeep に表示されるフィンガープリントをホストのものと比較してください。Windows では、次の PowerShell
+コマンドで、リモートデスクトップ証明書のフィンガープリントが同じ形式（コロンの代わりにハイフン区切り）で表示されます：</p>
+<p class="box"><code>Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | ForEach-Object {
+[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($_.RawData)) }</code></p>
+<div class="box warning">
+<p><strong>証明書が変更されたと Redeep が表示した場合、</strong>ホストは以前に信頼した証明書とは異なる証明書を提示しています。ホストの証明書が更新された場合や、コンピュータが再インストールされた場合には想定どおりの動作です。それ以外の場合は、誰かが接続を傍受している可能性があります。証明書が変更された理由がわかっている場合にのみ続行してください。</p>
+</div>
+<p>接続ごとにこれらの確認をオフにすることもできます。それが危険である理由については、<a
+href="connection-settings.html#accept-certificates">すべてのサーバ証明書を自動的に受け入れる</a>を参照してください。</p>
+
+<a name="data"></a>
+<h2>Redeep がデータを保管する場所</h2>
+<ul>
+    <li><strong>接続</strong>は Redeep の環境設定に保存されます。</li>
+    <li><strong>パスワード</strong>はログインキーチェーンに保管され、キーチェーンアクセスで「Redeep: 〈接続名〉」として確認できます。</li>
+    <li><strong>信頼済みの証明書</strong>は
+        <code>~/Library/Application Support/com.stblassitude.redeep/FreeRDP/server</code>
+        に、ホストとポートごとに 1 つのファイルとして保管されます。Redeep に証明書を忘れさせるには、そのファイルを削除します。次回の接続時に Redeep がもう一度確認します。</li>
+</ul>
+<p>Redeep の新しいバージョンがあるかどうかを確認するには、<span class="ui">ヘルプ &gt; アップデートを確認…</span>を選択します。</p>
+
+<a name="limitations"></a>
+<h2>Redeep が対応していない機能</h2>
+<p>Redeep はリモートデスクトップを表示し、マウス、キーボード、クリップボードのテキストを受け渡します。リモートデスクトップにはさらに多くの機能がありますが、Redeep は次の機能に対応していません：</p>
+<ul>
+    <li><strong>サウンド：</strong>リモートコンピュータからのオーディオやマイクには対応していません。</li>
+    <li><strong>デバイス：</strong>フォルダやディスク、プリンタ、スマートカード、シリアルポート、カメラ、その他の USB デバイスをリモートコンピュータと共有することはできません。</li>
+    <li><strong>テキスト以外のクリップボード：</strong>Mac とリモートコンピュータの間でファイルやイメージをコピーすることはできません。</li>
+    <li><strong>複数のディスプレイ：</strong>リモートデスクトップは常に 1 つのディスプレイ上の 1 つのウインドウに表示されます。</li>
+    <li><strong>RemoteApp：</strong>リモートのプログラムを個別のウインドウとして表示することはできません。常にデスクトップ全体が表示されます。</li>
+    <li><strong>ビデオとグラフィックスの高速化：</strong>H.264 ビデオやリダイレクトされたビデオ再生には対応していません。ビデオなど動きの速いコンテンツは、滑らかに再生されず、より多くのネットワーク帯域を使用する場合があります。</li>
+    <li><strong>タッチとペンによる入力、</strong>および位置情報の共有。</li>
+    <li><strong>リモートデスクトップゲートウェイ経由の接続、</strong>Microsoft Entra ID によるサインイン、より高速な UDP 転送。Redeep は TCP でホストに直接接続します。</li>
+    <li><strong>リモートアシスタンス</strong>のセッション。</li>
+    <li><strong>対話型のログイン：</strong>Redeep は接続に保存されたユーザ名とパスワードでログインします。それらがない場合や誤っている場合も入力を求めず、有効期限が切れたパスワードを変更することもできません。</li>
+    <li><strong>接続が切れた後の自動再接続：</strong>「接続」ウインドウからもう一度接続してください。</li>
+</ul>
+</body>
+</html>

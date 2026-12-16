@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// Redeep Help: the HTML pages in Resources/Help, shown in the app's own Help
+/// Redeep Help: the HTML pages in Resources/Help (one folder per language), shown in the app's own Help
 /// window (`HelpView`, a WebKit view).
 ///
 /// The packaged app also carries the pages as an Apple Help Book
@@ -58,13 +58,15 @@ final class HelpController: ObservableObject {
         NSHelpManager.shared.registerBooks(in: .main)
     }
 
-    /// The folder with the help pages: the help book's en.lproj in the
-    /// packaged app; in development builds (no app bundle), Resources/Help
-    /// in the source tree, found from this file's path at build time.
+    /// The folder with the help pages: the help book's Contents/Resources in
+    /// the packaged app; in development builds (no app bundle), Resources/Help
+    /// in the source tree, found from this file's path at build time. It holds
+    /// one <language>.lproj folder of pages per language, and the shared
+    /// stylesheet.
     static let directory: URL = {
         if let bundled = Bundle.main.resourceURL?
-            .appendingPathComponent("Redeep.help/Contents/Resources/en.lproj", isDirectory: true),
-           FileManager.default.fileExists(atPath: bundled.appendingPathComponent("index.html").path) {
+            .appendingPathComponent("Redeep.help/Contents/Resources", isDirectory: true),
+           FileManager.default.fileExists(atPath: bundled.appendingPathComponent("en.lproj/index.html").path) {
             return bundled
         }
         return URL(fileURLWithPath: #filePath)
@@ -74,9 +76,23 @@ final class HelpController: ObservableObject {
             .appendingPathComponent("Resources/Help", isDirectory: true)
     }()
 
+    /// The language folder to show: the language the app's menus and windows
+    /// are in, so the help matches them. Development builds have no
+    /// translations of their own, so there the user's preferred languages
+    /// decide. English if no translation of the help fits.
+    static let languageDirectory: URL = {
+        let available = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [])
+            .filter { $0.hasSuffix(".lproj") }
+            .map { String($0.dropLast(".lproj".count)) }
+        let appLanguages = Bundle.main.localizations.filter { $0 != "Base" }
+        let preferences = appLanguages.count > 1 ? Bundle.main.preferredLocalizations : nil
+        let language = Bundle.preferredLocalizations(from: available, forPreferences: preferences).first ?? "en"
+        return directory.appendingPathComponent("\(language).lproj", isDirectory: true)
+    }()
+
     private static func url(for topic: Topic) -> URL {
         var components = URLComponents(
-            url: directory.appendingPathComponent(topic.path.page),
+            url: languageDirectory.appendingPathComponent(topic.path.page),
             resolvingAgainstBaseURL: false
         )!
         components.fragment = topic.path.anchor

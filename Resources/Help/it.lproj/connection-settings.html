@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8">
+    <title>Impostazioni di connessione</title>
+    <meta name="description" content="Le opzioni di una connessione salvata: host, accesso, dimensioni dello schermo, certificati e sessione di amministrazione.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="connection-settings"></a>
+<h1>Impostazioni di connessione</h1>
+<p class="lead">Queste opzioni appaiono quando aggiungi o modifichi una connessione nella finestra
+Connessioni. È obbligatorio solo l’host.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#host">Nome, host e porta</a></li>
+    <li><a href="#logon">Nome utente, password e dominio</a></li>
+    <li><a href="#screen-size">Larghezza e altezza: dimensioni dello schermo</a></li>
+    <li><a href="#accept-certificates">Accetta automaticamente qualsiasi certificato del server
+        (non sicuro)</a></li>
+    <li><a href="#admin-session">Connetti alla sessione di amministrazione</a></li>
+</ul>
+</nav>
+
+<a name="host"></a>
+<h2>Nome, host e porta</h2>
+<dl>
+    <dt>Nome</dt>
+    <dd>Facoltativo. Appare nella finestra Connessioni e come titolo della finestra di sessione. Se
+        lo lasci vuoto, viene usato il nome host.</dd>
+    <dt>Host</dt>
+    <dd>Il nome o l’indirizzo IP del computer a cui collegarsi, ad esempio
+        <code>office-pc.example.com</code> o <code>192.168.1.10</code>.</dd>
+    <dt>Porta</dt>
+    <dd>La porta su cui l’host è in ascolto. Lasciala a <code>3389</code>, la porta standard di
+        Desktop remoto, a meno che l’host non sia configurato diversamente.</dd>
+</dl>
+
+<a name="logon"></a>
+<h2>Nome utente, password e dominio</h2>
+<p>Redeep li usa per farti accedere automaticamente.</p>
+<dl>
+    <dt>Nome utente</dt>
+    <dd>L’account sul computer remoto.</dd>
+    <dt>Password</dt>
+    <dd>La password dell’account. Redeep la conserva nel portachiavi di login, non nelle sue
+        preferenze.</dd>
+    <dt>Dominio</dt>
+    <dd>Per un account di un dominio Windows, il nome del dominio. Lascialo vuoto per un account
+        del computer stesso.</dd>
+</dl>
+<p>La maggior parte dei computer Windows richiede nome utente e password prima di mostrare
+qualsiasi cosa (autenticazione a livello di rete). Se mancano o sono errati, la connessione non
+riesce e un messaggio lo indica.</p>
+
+<a name="screen-size"></a>
+<h2>Larghezza e altezza: dimensioni dello schermo</h2>
+<p>Larghezza e altezza sono le dimensioni della scrivania remota, in pixel, che Redeep richiede
+al momento della connessione. Cosa succede dopo dipende dall’host, e Redeep sceglie
+automaticamente il comportamento.</p>
+
+<h3>Host che possono cambiare le dimensioni della scrivania</h3>
+<p>Le versioni attuali di Windows possono cambiare le dimensioni della scrivania remota mentre
+sei collegato. Con questi host:</p>
+<ul>
+    <li>Larghezza e altezza sono solo le dimensioni iniziali.</li>
+    <li>Puoi ridimensionare liberamente la finestra di sessione. Dopodiché l’host adatta la
+        scrivania alle nuove dimensioni, così l’immagine appare sempre alle sue dimensioni reali,
+        pixel per pixel.</li>
+    <li>La finestra non ha proporzioni fisse e i comandi di scala del menu Finestra non sono
+        disponibili.</li>
+</ul>
+
+<h3>Host con dimensioni della scrivania fisse</h3>
+<p>Le versioni meno recenti di Windows e molti altri host mantengono la scrivania alle stesse
+dimensioni per tutta la sessione. Con questi host:</p>
+<ul>
+    <li>La scrivania mantiene la larghezza e l’altezza con cui è partita.</li>
+    <li>Redeep adatta la scala dell’immagine alla finestra. Quando ridimensioni la finestra, questa
+        mantiene le proporzioni della scrivania, così l’immagine non viene mai distorta.</li>
+    <li>Scegli <span class="ui">Finestra &gt; Ripristina scala al 100%</span> per mostrare la
+        scrivania pixel per pixel, se entra nello schermo. <span class="ui">Aumenta scala</span> e
+        <span class="ui">Riduci scala</span> cambiano le dimensioni a passi del 10%.</li>
+    <li>Se l’immagine appare sfocata, scegli una larghezza e un’altezza più vicine alle dimensioni
+        a cui usi la finestra.</li>
+</ul>
+
+<h3>Quando è l’host a scegliere le dimensioni</h3>
+<p>Un host può anche usare dimensioni diverse da quelle richieste. Ad esempio, quando ti colleghi
+alla sessione di qualcuno che sta già lavorando a un computer, ottieni le dimensioni dello
+schermo di quel computer. Redeep apre allora la finestra alle dimensioni usate dall’host.</p>
+
+<a name="accept-certificates"></a>
+<h2>Accetta automaticamente qualsiasi certificato del server (non sicuro)</h2>
+<p>Quando ti colleghi, l’host presenta un certificato che ne dimostra l’identità. Di norma Redeep
+accetta un certificato solo se il Mac può verificarlo o se l’hai già considerato attendibile in
+precedenza. Altrimenti Redeep mostra il certificato e ti chiede se lo consideri attendibile.
+Consulta <a href="index.html#certificates">Verificare il certificato di un host</a>.</p>
+<p>Se selezioni questa opzione, Redeep salta questo controllo per questa connessione. Accetta
+qualsiasi certificato presentato dall’host, senza chiedere, e lo ricorda come attendibile. Ciò
+include un certificato diverso da quello che l’host presentava prima.</p>
+
+<div class="box warning">
+<p><strong>Perché è rischioso:</strong> con questa opzione Redeep non può distinguere l’host
+autentico da un impostore. Chiunque riesca a intercettare il tuo traffico di rete, ad esempio su
+una rete Wi-Fi pubblica o compromessa, può fingersi l’host senza che tu te ne accorga. Potrebbe
+quindi carpire la tua password, e vedere e modificare tutto ciò che fai nella sessione.</p>
+</div>
+<p>Lascia questa opzione disattivata. Quando Redeep ti chiede di un certificato, verificalo una
+volta e scegli <span class="ui">Considera sempre attendibile</span>: non ti verrà più chiesto e
+mantieni la protezione. Valuta di attivarla solo per computer di prova su una rete che controlli
+completamente.</p>
+<p>I certificati accettati mentre l’opzione era attiva restano attendibili anche dopo averla
+disattivata. Per far controllare di nuovo un host a Redeep, elimina il relativo file come
+descritto in <a href="index.html#data">Dove Redeep conserva i tuoi dati</a>.</p>
+
+<a name="admin-session"></a>
+<h2>Connetti alla sessione di amministrazione (/admin)</h2>
+<p>Richiede all’host la sessione di amministrazione, come l’opzione <code>/admin</code> del
+client Desktop remoto di Microsoft.</p>
+<ul>
+    <li>In Windows Server è una sessione per amministrare il server. Non usa una licenza di Servizi
+        Desktop remoto e non viene conteggiata nel limite di connessioni. <em>Non</em> è la sessione
+        mostrata sullo schermo del server stesso.</li>
+    <li>In Windows per computer desktop, come Windows 11, esiste comunque una sola sessione e
+        questa opzione non fa alcuna differenza.</li>
+</ul>
+<p>Lascia questa opzione disattivata, a meno che tu non amministri un server che esegue Servizi
+Desktop remoto.</p>
+</body>
+</html>

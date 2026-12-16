@@ -97,11 +97,11 @@ struct AboutView: View {
     private static func bundleVersion() -> String {
         let info = Bundle.main.infoDictionary
         guard let short = info?["CFBundleShortVersionString"] as? String else {
-            return "Development build"
+            return String(localized: "Development build")
         }
         if let build = info?["CFBundleVersion"] as? String, build != short {
-            return "Version \(short) (\(build))"
+            return String(localized: "Version \(short) (\(build))")
         }
-        return "Version \(short)"
+        return String(localized: "Version \(short)")
     }
 }

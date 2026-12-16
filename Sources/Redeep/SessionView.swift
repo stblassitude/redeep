@@ -154,7 +154,7 @@ private struct SessionContent: View {
                 .frame(width: 28, height: 28)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(isFailed ? "Connection failed" : viewModel.statusText)
+                    Text(isFailed ? String(localized: "Connection failed") : viewModel.statusText)
                         .font(.headline)
                     Text(verbatim: "\(request.connection.hostname):\(request.connection.port)")
                         .font(.callout)
@@ -164,7 +164,7 @@ private struct SessionContent: View {
 
             if isFailed {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(viewModel.errorMessage ?? "Connection failed.")
+                    Text(viewModel.errorMessage ?? String(localized: "Connection failed."))
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     if let detail = viewModel.errorDetail {
@@ -209,7 +209,7 @@ private struct SessionContent: View {
                         .font(.system(size: 44))
                         .foregroundStyle(.red)
 
-                    Text(viewModel.errorMessage ?? "Connection failed.")
+                    Text(viewModel.errorMessage ?? String(localized: "Connection failed."))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)

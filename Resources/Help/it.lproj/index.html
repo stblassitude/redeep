@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8">
+    <title>Aiuto di Redeep</title>
+    <meta name="AppleTitle" content="Aiuto di Redeep">
+    <meta name="description" content="Collegarsi dal Mac a scrivanie Windows e ad altri host RDP.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="redeep-help"></a>
+<h1>Aiuto di Redeep</h1>
+<p class="lead">Redeep collega il tuo Mac a scrivanie Windows e ad altri computer che offrono
+Desktop remoto (RDP). La scrivania remota appare in una finestra sul Mac, e mouse, tastiera e
+appunti funzionano con essa.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#connections">Salvare e aprire le connessioni</a></li>
+    <li><a href="#session-window">Lavorare in una finestra di sessione</a></li>
+    <li><a href="#keyboard">Tastiera, mouse e appunti</a></li>
+    <li><a href="#certificates">Verificare il certificato di un host</a></li>
+    <li><a href="#data">Dove Redeep conserva i tuoi dati</a></li>
+    <li><a href="#limitations">Cosa non fa Redeep</a></li>
+    <li><a href="connection-settings.html">Impostazioni di connessione</a>: tutte le opzioni
+        spiegate</li>
+</ul>
+</nav>
+
+<a name="connections"></a>
+<h2>Salvare e aprire le connessioni</h2>
+<p>La finestra <span class="ui">Connessioni</span> elenca i computer a cui ti colleghi.</p>
+<ul>
+    <li>Per aggiungerne uno, fai clic su <span class="ui">Aggiungi</span> e inserisci almeno il
+        nome host o l’indirizzo IP. Le altre opzioni sono descritte in
+        <a href="connection-settings.html">Impostazioni di connessione</a>.</li>
+    <li>Per collegarti, fai doppio clic sulla connessione, oppure selezionala e fai clic su
+        <span class="ui">Connetti</span>.</li>
+    <li>Per modificare o rimuovere una connessione, selezionala e fai clic su
+        <span class="ui">Modifica</span> o <span class="ui">Elimina</span>.</li>
+</ul>
+<p>Ogni connessione si apre in una finestra propria. Se è già aperta, Redeep la porta in primo
+piano invece di collegarsi una seconda volta. Mentre la connessione viene stabilita, la finestra
+ne mostra l’avanzamento e, se non riesce, il motivo. Chiudi la finestra per disconnetterti.</p>
+
+<a name="session-window"></a>
+<h2>Lavorare in una finestra di sessione</h2>
+<p>La finestra di sessione si apre alle dimensioni della scrivania remota, ridotta se necessario
+per stare sullo schermo. Cosa succede quando la ridimensioni dipende dall’host:</p>
+<ul>
+    <li><strong>Host che possono cambiare le dimensioni della scrivania</strong> (versioni attuali
+        di Windows): la scrivania remota assume le dimensioni della finestra. Ridimensiona la
+        finestra liberamente e l’host adatta la scrivania.</li>
+    <li><strong>Tutti gli altri host:</strong> la scrivania mantiene le sue dimensioni e Redeep
+        adatta la scala dell’immagine alla finestra. La finestra mantiene le proporzioni della
+        scrivania. Usa <span class="ui">Finestra &gt; Ripristina scala al 100%</span>,
+        <span class="ui">Aumenta scala</span> e <span class="ui">Riduci scala</span> per cambiare
+        la scala per gradi.</li>
+</ul>
+<p>Redeep sceglie automaticamente il comportamento giusto. In
+<a href="connection-settings.html#screen-size">Dimensioni dello schermo</a> sono spiegati
+entrambi in dettaglio.</p>
+<p>Per usare l’intero schermo, fai clic sul pulsante verde nella barra del titolo della finestra
+oppure premi <kbd>Ctrl</kbd>-<kbd>Comando</kbd>-<kbd>F</kbd>. La modalità a tutto schermo conta
+come un ridimensionamento: la scrivania si adatta o cambia scala come in una finestra.</p>
+
+<a name="keyboard"></a>
+<h2>Tastiera, mouse e appunti</h2>
+<ul>
+    <li>I tasti che premi vengono inviati al computer remoto, con il layout di tastiera impostato
+        sull’host.</li>
+    <li>Le abbreviazioni con il tasto Comando, come <kbd>Comando</kbd>-<kbd>Q</kbd> o
+        <kbd>Comando</kbd>-<kbd>Tab</kbd>, restano sul Mac.</li>
+    <li>Per inviare Ctrl-Alt-Canc, premi
+        <kbd>Fn</kbd>-<kbd>Ctrl</kbd>-<kbd>Opzione</kbd>-<kbd>Elimina</kbd>.</li>
+    <li>Il testo che copi sul Mac si può incollare sul computer remoto, e viceversa.</li>
+</ul>
+
+<a name="certificates"></a>
+<h2>Verificare il certificato di un host</h2>
+<p>Un certificato dimostra che sei collegato al computer a cui volevi collegarti, e non a
+qualcuno che si spaccia per esso. La maggior parte dei computer Windows usa un certificato creato
+da sé, che il Mac non può verificare da solo. La prima volta che ti colleghi a un host di questo
+tipo, Redeep mostra il certificato e ti chiede di decidere:</p>
+<dl>
+    <dt>Considera sempre attendibile</dt>
+    <dd>Collegarsi e ricordare il certificato: Redeep non lo chiederà più per questo host finché
+        il suo certificato non cambia.</dd>
+    <dt>Considera attendibile una volta</dt>
+    <dd>Collegarsi solo questa volta; Redeep lo chiederà di nuovo la prossima volta.</dd>
+    <dt>Annulla</dt>
+    <dd>Non collegarsi.</dd>
+</dl>
+<p>Per esserne certo, confronta l’impronta mostrata da Redeep con quella dell’host. In Windows,
+questo comando PowerShell mostra l’impronta del certificato di Desktop remoto nello stesso formato
+(con trattini invece dei due punti):</p>
+<p class="box"><code>Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | ForEach-Object {
+[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($_.RawData)) }</code></p>
+<div class="box warning">
+<p><strong>Se Redeep segnala che un certificato è cambiato,</strong> l’host presenta ora un
+certificato diverso da quello che avevi considerato attendibile. È normale se il certificato
+dell’host è stato rinnovato o se il computer è stato reinstallato. Altrimenti può significare che
+qualcuno sta intercettando la connessione. Continua solo se sai perché il certificato è
+cambiato.</p>
+</div>
+<p>Puoi anche disattivare questi controlli per una connessione; in
+<a href="connection-settings.html#accept-certificates">Accetta automaticamente qualsiasi
+certificato del server</a> è spiegato perché è rischioso.</p>
+
+<a name="data"></a>
+<h2>Dove Redeep conserva i tuoi dati</h2>
+<ul>
+    <li>Le <strong>connessioni</strong> vengono salvate nelle preferenze di Redeep.</li>
+    <li>Le <strong>password</strong> sono conservate nel portachiavi di login, dove puoi vederle in
+        Accesso Portachiavi come “Redeep: <em>nome della connessione</em>”.</li>
+    <li>I <strong>certificati attendibili</strong> sono conservati in
+        <code>~/Library/Application Support/com.stblassitude.redeep/FreeRDP/server</code>, un file
+        per host e porta. Per far dimenticare un certificato a Redeep, elimina il relativo file;
+        Redeep lo chiederà di nuovo alla connessione successiva.</li>
+</ul>
+<p>Per verificare se è disponibile una versione più recente di Redeep, scegli
+<span class="ui">Aiuto &gt; Controlla aggiornamenti…</span>.</p>
+
+<a name="limitations"></a>
+<h2>Cosa non fa Redeep</h2>
+<p>Redeep mostra la scrivania remota e trasmette mouse, tastiera e testo degli appunti. Desktop
+remoto può fare molto di più, e Redeep non supporta queste funzionalità:</p>
+<ul>
+    <li><strong>Audio:</strong> nessun suono dal computer remoto e nessun microfono.</li>
+    <li><strong>Dispositivi:</strong> nessuna condivisione di cartelle o dischi, stampanti, smart
+        card, porte seriali, videocamere o altri dispositivi USB con il computer remoto.</li>
+    <li><strong>Appunti oltre il testo:</strong> file e immagini non possono essere copiati tra il
+        Mac e il computer remoto.</li>
+    <li><strong>Più schermi:</strong> la scrivania remota appare sempre in una finestra, su uno
+        schermo.</li>
+    <li><strong>RemoteApp:</strong> i programmi remoti non possono apparire in finestre proprie;
+        vedi sempre l’intera scrivania.</li>
+    <li><strong>Accelerazione video e grafica:</strong> niente video H.264 né riproduzione video
+        reindirizzata. I contenuti in rapido movimento, come i video, potrebbero risultare meno
+        fluidi e usare più larghezza di banda.</li>
+    <li><strong>Input touch e con penna,</strong> e la condivisione della tua posizione.</li>
+    <li><strong>Connessioni tramite un gateway Desktop remoto,</strong> l’accesso con Microsoft
+        Entra ID e il trasporto UDP, più veloce. Redeep si collega direttamente all’host, tramite
+        TCP.</li>
+    <li>Sessioni di <strong>Assistenza remota</strong>.</li>
+    <li><strong>Accesso interattivo:</strong> Redeep accede con il nome utente e la password
+        salvati nella connessione. Non li chiede se mancano o sono errati, e non può cambiare una
+        password scaduta.</li>
+    <li><strong>Riconnessione automatica</strong> se la connessione cade: ricollegati dalla
+        finestra Connessioni.</li>
+</ul>
+</body>
+</html>

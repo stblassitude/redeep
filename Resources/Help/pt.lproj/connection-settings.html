@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="utf-8">
+    <title>Ajustes de conexão</title>
+    <meta name="description" content="As opções de uma conexão salva: host, início de sessão, tamanho da tela, certificados e sessão de administração.">
+    <link rel="stylesheet" href="../help.css">
+</head>
+<body>
+<a name="connection-settings"></a>
+<h1>Ajustes de conexão</h1>
+<p class="lead">Estas opções aparecem quando você adiciona ou edita uma conexão na janela
+Conexões. Apenas o host é obrigatório.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#host">Nome, host e porta</a></li>
+    <li><a href="#logon">Nome de usuário, senha e domínio</a></li>
+    <li><a href="#screen-size">Largura e altura: tamanho da tela</a></li>
+    <li><a href="#accept-certificates">Aceitar automaticamente qualquer certificado de servidor
+        (inseguro)</a></li>
+    <li><a href="#admin-session">Conectar à sessão de administração</a></li>
+</ul>
+</nav>
+
+<a name="host"></a>
+<h2>Nome, host e porta</h2>
+<dl>
+    <dt>Nome</dt>
+    <dd>Opcional. Aparece na janela Conexões e como título da janela de sessão. Se ficar vazio, o
+        nome do host é usado.</dd>
+    <dt>Host</dt>
+    <dd>O nome ou o endereço IP do computador ao qual se conectar, por exemplo
+        <code>office-pc.example.com</code> ou <code>192.168.1.10</code>.</dd>
+    <dt>Porta</dt>
+    <dd>A porta em que o host escuta. Deixe em <code>3389</code>, a porta padrão da Área de
+        Trabalho Remota, a menos que o host esteja configurado de outra forma.</dd>
+</dl>
+
+<a name="logon"></a>
+<h2>Nome de usuário, senha e domínio</h2>
+<p>O Redeep usa essas informações para iniciar a sessão automaticamente.</p>
+<dl>
+    <dt>Nome de usuário</dt>
+    <dd>A conta no computador remoto.</dd>
+    <dt>Senha</dt>
+    <dd>A senha da conta. O Redeep a guarda nas suas chaves de início de sessão, não nas
+        preferências dele.</dd>
+    <dt>Domínio</dt>
+    <dd>Para uma conta de um domínio do Windows, o nome do domínio. Deixe vazio para uma conta do
+        próprio computador.</dd>
+</dl>
+<p>A maioria dos computadores Windows exige o nome de usuário e a senha antes de mostrar
+qualquer coisa (Autenticação no Nível da Rede). Se estiverem faltando ou errados, a conexão
+falha com uma mensagem que informa isso.</p>
+
+<a name="screen-size"></a>
+<h2>Largura e altura: tamanho da tela</h2>
+<p>A largura e a altura são o tamanho da mesa remota, em pixels, que o Redeep solicita ao se
+conectar. O que acontece em seguida depende do host, e o Redeep escolhe o comportamento
+automaticamente.</p>
+
+<h3>Hosts que podem alterar o tamanho da mesa</h3>
+<p>As versões atuais do Windows podem alterar o tamanho da mesa remota enquanto você está
+conectado. Com esses hosts:</p>
+<ul>
+    <li>A largura e a altura são apenas o tamanho inicial.</li>
+    <li>Você pode redimensionar a janela de sessão livremente. Depois, o host ajusta a mesa ao
+        novo tamanho, para que a imagem apareça sempre no tamanho real, pixel por pixel.</li>
+    <li>A janela não tem proporções fixas, e os comandos de escala do menu Janela não ficam
+        disponíveis.</li>
+</ul>
+
+<h3>Hosts com tamanho de mesa fixo</h3>
+<p>Versões mais antigas do Windows e muitos outros hosts mantêm a mesa no mesmo tamanho durante
+toda a sessão. Com esses hosts:</p>
+<ul>
+    <li>A mesa mantém a largura e a altura com que começou.</li>
+    <li>O Redeep ajusta a escala da imagem à janela. Quando você redimensiona a janela, ela mantém
+        as proporções da mesa, para que a imagem nunca fique distorcida.</li>
+    <li>Escolha <span class="ui">Janela &gt; Redefinir Escala para 100%</span> para mostrar a mesa
+        pixel por pixel, se ela couber na sua tela. <span class="ui">Aumentar Escala</span> e
+        <span class="ui">Diminuir Escala</span> alteram o tamanho em etapas de 10%.</li>
+    <li>Se a imagem parecer borrada, escolha uma largura e uma altura mais próximas do tamanho em
+        que você usa a janela.</li>
+</ul>
+
+<h3>Quando o host escolhe o tamanho</h3>
+<p>Um host também pode usar um tamanho diferente do solicitado. Por exemplo, quando você se
+conecta à sessão de alguém que já está trabalhando em um computador, você recebe o tamanho da
+tela desse computador. O Redeep então abre a janela no tamanho que o host usa.</p>
+
+<a name="accept-certificates"></a>
+<h2>Aceitar automaticamente qualquer certificado de servidor (inseguro)</h2>
+<p>Quando você se conecta, o host apresenta um certificado que comprova a identidade dele.
+Normalmente, o Redeep só aceita um certificado se o seu Mac puder verificá-lo ou se você já
+tiver confiado nele antes. Caso contrário, o Redeep mostra o certificado e pergunta se você
+confia nele. Consulte <a href="index.html#certificates">Verificar o certificado de um
+host</a>.</p>
+<p>Quando você seleciona esta opção, o Redeep pula essa verificação para esta conexão. Ele
+aceita qualquer certificado que o host apresentar, sem perguntar, e o lembra como confiável.
+Isso inclui um certificado diferente daquele que o host apresentava antes.</p>
+
+<div class="box warning">
+<p><strong>Por que isso é arriscado:</strong> com esta opção, o Redeep não consegue distinguir o
+host verdadeiro de um impostor. Qualquer pessoa que consiga interceptar o seu tráfego de rede,
+por exemplo em um Wi-Fi público ou em uma rede comprometida, pode se passar pelo host sem que
+você perceba. Ela poderia então capturar a sua senha, e ver e alterar tudo o que você faz na
+sessão.</p>
+</div>
+<p>Deixe esta opção desativada. Quando o Redeep perguntar sobre um certificado, verifique-o uma
+vez e escolha <span class="ui">Sempre Confiar</span>: você não será perguntado de novo e mantém
+a proteção. Só considere ativá-la para computadores de teste em uma rede que você controla
+totalmente.</p>
+<p>Certificados aceitos enquanto a opção estava ativada continuam confiáveis depois que você a
+desativa. Para que o Redeep verifique um host de novo, apague o arquivo dele como descrito em
+<a href="index.html#data">Onde o Redeep guarda os seus dados</a>.</p>
+
+<a name="admin-session"></a>
+<h2>Conectar à sessão de administração (/admin)</h2>
+<p>Solicita ao host a sessão de administração, como a opção <code>/admin</code> do cliente de
+Área de Trabalho Remota da Microsoft.</p>
+<ul>
+    <li>No Windows Server, é uma sessão para administrar o servidor. Ela não usa uma licença dos
+        Serviços de Área de Trabalho Remota e não conta para o limite de conexões. <em>Não</em> é
+        a sessão exibida na tela do próprio servidor.</li>
+    <li>No Windows para computadores pessoais, como o Windows 11, há apenas uma sessão de
+        qualquer forma, e esta opção não faz diferença.</li>
+</ul>
+<p>Deixe esta opção desativada, a menos que você administre um servidor que execute os Serviços
+de Área de Trabalho Remota.</p>
+</body>
+</html>
