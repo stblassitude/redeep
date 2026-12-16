@@ -27,6 +27,25 @@ final class ConnectionsStore: ObservableObject {
         try PasswordStore.setPassword(password, for: connection.id, label: PasswordStore.label(for: connection))
     }
 
+    /// Add a copy of a connection right after it, with its password, and
+    /// return the copy. The copy is named like a Finder copy: "Name copy".
+    /// Throws when the keychain refuses the password; the copy is added
+    /// either way.
+    @discardableResult
+    func duplicate(id: UUID) throws -> SavedConnection? {
+        guard let index = connections.firstIndex(where: { $0.id == id }) else { return nil }
+        var copy = connections[index]
+        copy.id = UUID()
+        copy.name = String(localized: "\(connections[index].displayName) copy",
+                           comment: "The name of a duplicated connection, like a Finder copy")
+        connections.insert(copy, at: index + 1)
+        persist()
+        if let password = PasswordStore.password(for: id) {
+            try PasswordStore.setPassword(password, for: copy.id, label: PasswordStore.label(for: copy))
+        }
+        return copy
+    }
+
     /// Update a connection and its password. Throws when the keychain
     /// refuses the password; the connection is updated either way.
     func update(_ connection: SavedConnection, password: String) throws {

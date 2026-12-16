@@ -1,12 +1,16 @@
 import SwiftUI
-import AppKit
 
 /// The Connections window: a list of saved connections.
+///
+/// The actions sit in the window's toolbar (Add, Edit, Connect) and in each
+/// row's context menu. Double-clicking a row or pressing Return connects,
+/// and the Delete key removes the selected connection.
 struct ConnectionsView: View {
     @EnvironmentObject var store: ConnectionsStore
     @Environment(\.openWindow) private var openWindow
 
     @State private var selection: UUID?
+    @State private var searchText = ""
     @State private var isAdding = false
     @State private var editingConnection: SavedConnection?
     /// The stored password of `editingConnection`, read from the keychain
@@ -15,213 +19,165 @@ struct ConnectionsView: View {
     /// Set when the keychain refused a password.
     @State private var keychainError: String?
     @State private var pendingDelete: SavedConnection?
-    @State private var showDeleteAlert = false
-    @State private var lastTap: (id: UUID, date: Date)?
 
     private var selectedConnection: SavedConnection? {
         guard let selection else { return nil }
-        return store.connections.first { $0.id == selection }
+        return connection(withID: selection)
     }
 
-    /// The system double-click interval — the window within which two taps on
-    /// the same row count as a double-click.
-    private var doubleClickInterval: TimeInterval {
-        NSEvent.doubleClickInterval
+    /// The connections that match the search field: by name, host name,
+    /// user name or domain.
+    private var filteredConnections: [SavedConnection] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return store.connections }
+        return store.connections.filter { connection in
+            [connection.displayName, connection.hostname, connection.username, connection.domain]
+                .contains { $0.localizedStandardContains(query) }
+        }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            toolbar
-            Divider()
-            if store.connections.isEmpty {
-                emptyState
-            } else {
-                connectionsList
+        content
+            .frame(minWidth: 420, minHeight: 280)
+            .searchable(text: $searchText, placement: .toolbar)
+            .toolbar { toolbarContent }
+            .sheet(isPresented: $isAdding) {
+                ConnectionFormView(
+                    initial: SavedConnection(hostname: ""),
+                    onSave: { save($0, password: $1, isEdit: false) },
+                    onCancel: { isAdding = false }
+                )
             }
-            Divider()
-            actionBar
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .sheet(isPresented: $isAdding) {
-            ConnectionFormView(
-                initial: SavedConnection(hostname: ""),
-                onSave: { save($0, password: $1, isEdit: false) },
-                onCancel: { isAdding = false }
-            )
-        }
-        .sheet(item: $editingConnection) { connection in
-            ConnectionFormView(
-                initial: connection,
-                initialPassword: editingPassword,
-                onSave: { save($0, password: $1, isEdit: true) },
-                onCancel: { editingConnection = nil }
-            )
-        }
-        .alert(
-            "Password not saved",
-            isPresented: Binding(get: { keychainError != nil }, set: { if !$0 { keychainError = nil } })
-        ) {
-            Button("OK") { keychainError = nil }
-        } message: {
-            Text(keychainError ?? "")
-        }
-        .alert("Delete connection?", isPresented: $showDeleteAlert) {
-            Button("Delete", role: .destructive) {
-                if let pendingDelete {
-                    store.remove(id: pendingDelete.id)
-                    if selection == pendingDelete.id { selection = nil }
+            .sheet(item: $editingConnection) { connection in
+                ConnectionFormView(
+                    initial: connection,
+                    initialPassword: editingPassword,
+                    onSave: { save($0, password: $1, isEdit: true) },
+                    onCancel: { editingConnection = nil }
+                )
+            }
+            .alert(
+                "Password not saved",
+                isPresented: Binding(get: { keychainError != nil }, set: { if !$0 { keychainError = nil } })
+            ) {
+                Button("OK") { keychainError = nil }
+            } message: {
+                Text(keychainError ?? "")
+            }
+            .alert(
+                "Delete connection?",
+                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                presenting: pendingDelete
+            ) { connection in
+                Button("Delete", role: .destructive) {
+                    store.remove(id: connection.id)
+                    if selection == connection.id { selection = nil }
                 }
-                pendingDelete = nil
+                Button("Cancel", role: .cancel) {}
+            } message: { connection in
+                Text("Remove “\(connection.displayName)” from your list?")
             }
-            Button("Cancel", role: .cancel) {
-                pendingDelete = nil
-            }
-        } message: {
-            Text(pendingDelete.map { String(localized: "Remove “\($0.displayName)” from your list?") } ?? "")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if store.connections.isEmpty {
+            emptyState
+        } else if filteredConnections.isEmpty {
+            ContentUnavailableView.search(text: searchText)
+        } else {
+            connectionsList
         }
     }
 
     // MARK: - Toolbar
 
-    private var toolbar: some View {
-        HStack {
-            Label("Connections", systemImage: "network")
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
-
-            Spacer()
-
-            Button("Add") {
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
                 isAdding = true
+            } label: {
+                Label("Add Connection", systemImage: "plus")
             }
-            .buttonStyle(.borderedProminent)
+            .help("Add a connection")
+            .keyboardShortcut("n", modifiers: .command)
+
+            Button {
+                if let selectedConnection { edit(selectedConnection) }
+            } label: {
+                Label("Edit", systemImage: "slider.horizontal.3")
+            }
+            .help("Edit the selected connection")
+            .keyboardShortcut("i", modifiers: .command)
+            .disabled(selectedConnection == nil)
+
+            Button {
+                if let selectedConnection { connect(selectedConnection) }
+            } label: {
+                Label("Connect", systemImage: "play.fill")
+            }
+            .help("Connect to the selected computer")
+            .disabled(!canConnect(selectedConnection))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
     }
 
     // MARK: - Empty state
 
     private var emptyState: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "network")
-                .font(.system(size: 56))
-                .foregroundStyle(.tint)
-
-            Text("No connections yet")
-                .font(.system(size: 20, weight: .semibold))
-
+        ContentUnavailableView {
+            Label("No connections yet", systemImage: "desktopcomputer")
+        } description: {
             Text("Add a connection to connect to an RDP desktop.")
-                .foregroundStyle(.secondary)
-
+        } actions: {
             Button("Add Connection") {
                 isAdding = true
             }
             .buttonStyle(.borderedProminent)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(36)
     }
 
     // MARK: - List
 
     private var connectionsList: some View {
-        // A plain scrollable list rather than a List: the List's built-in
-        // selection gesture competes with row gestures, so a double-tap on a
-        // row never fires. Manual selection + a single row gesture is reliable.
-        ScrollView {
-            LazyVStack(spacing: 4) {
-                ForEach(store.connections) { connection in
-                    connectionRow(connection)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(selection == connection.id ? Color.accentColor.opacity(0.18) : Color.clear)
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            handleRowTap(connection)
-                        }
-                }
-            }
-            .padding(.vertical, 6)
+        List(filteredConnections, selection: $selection) { connection in
+            ConnectionRow(connection: connection)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .listStyle(.inset)
+        .contextMenu(forSelectionType: UUID.self) { ids in
+            if let id = ids.first, let connection = connection(withID: id) {
+                contextMenu(for: connection)
+            }
+        } primaryAction: { ids in
+            // Double-click or Return.
+            if let id = ids.first, let connection = connection(withID: id), canConnect(connection) {
+                connect(connection)
+            }
+        }
+        .onDeleteCommand {
+            if let selectedConnection { pendingDelete = selectedConnection }
+        }
     }
 
-    private func connectionRow(_ connection: SavedConnection) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "desktopcomputer")
-                .font(.system(size: 22))
-                .foregroundStyle(.tint)
-                .frame(width: 28)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(connection.displayName)
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                Text(connection.subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-        }
-        .padding(.vertical, 6)
-    }
-
-    // MARK: - Action bar
-
-    private var actionBar: some View {
-        HStack(spacing: 10) {
-            if let selected = selectedConnection {
-                Button("Connect") {
-                    connect(selected)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(selected.hostname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                Button("Edit") {
-                    editingPassword = PasswordStore.password(for: selected.id) ?? ""
-                    editingConnection = selected
-                }
-                .buttonStyle(.bordered)
-
-                Button("Delete") {
-                    pendingDelete = selected
-                    showDeleteAlert = true
-                }
-                .buttonStyle(.bordered)
-            } else {
-                Text("Select a connection")
-                    .foregroundStyle(.secondary)
-                    .font(.system(size: 12))
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
+    @ViewBuilder
+    private func contextMenu(for connection: SavedConnection) -> some View {
+        Button("Connect") { connect(connection) }
+            .disabled(!canConnect(connection))
+        Button("Edit…") { edit(connection) }
+        Button("Duplicate") { duplicate(connection) }
+        Divider()
+        Button("Delete…", role: .destructive) { pendingDelete = connection }
     }
 
     // MARK: - Actions
 
-    /// Detects a double-tap manually: two taps on the same row within the
-    /// system double-click interval. Works regardless of whether the row is
-    /// already selected.
-    private func handleRowTap(_ connection: SavedConnection) {
-        let now = Date()
-        if let last = lastTap, last.id == connection.id, now.timeIntervalSince(last.date) < doubleClickInterval {
-            lastTap = nil
-            selection = connection.id
-            connect(connection)
-        } else {
-            lastTap = (connection.id, now)
-            selection = connection.id
-        }
+    private func connection(withID id: UUID) -> SavedConnection? {
+        store.connections.first { $0.id == id }
+    }
+
+    private func canConnect(_ connection: SavedConnection?) -> Bool {
+        guard let connection else { return false }
+        return !connection.hostname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func connect(_ connection: SavedConnection) {
@@ -231,6 +187,21 @@ struct ConnectionsView: View {
         // instead of opening a new one.
         openWindow(id: "connections")
         openWindow(id: "session", value: SessionRequest(connection: connection))
+    }
+
+    private func edit(_ connection: SavedConnection) {
+        editingPassword = PasswordStore.password(for: connection.id) ?? ""
+        editingConnection = connection
+    }
+
+    private func duplicate(_ connection: SavedConnection) {
+        do {
+            if let copy = try store.duplicate(id: connection.id) {
+                selection = copy.id
+            }
+        } catch {
+            keychainError = error.localizedDescription
+        }
     }
 
     private func save(_ connection: SavedConnection, password: String, isEdit: Bool) {
@@ -247,5 +218,31 @@ struct ConnectionsView: View {
         isAdding = false
         editingConnection = nil
         selection = connection.id
+    }
+}
+
+/// One saved connection in the list: an icon, the name, and the details
+/// underneath.
+private struct ConnectionRow: View {
+    let connection: SavedConnection
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "desktopcomputer")
+                .font(.title2)
+                .foregroundStyle(.tint)
+                .frame(width: 32)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(connection.displayName)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(connection.subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
