@@ -14,17 +14,17 @@ Connessioni. È obbligatorio solo l’host.</p>
 
 <nav class="toc">
 <ul>
-    <li><a href="#host">Nome, host e porta</a></li>
-    <li><a href="#logon">Nome utente, password e dominio</a></li>
-    <li><a href="#screen-size">Larghezza e altezza: dimensioni dello schermo</a></li>
+    <li><a href="#host">Nome e connessione</a></li>
+    <li><a href="#logon">Autenticazione: nome utente, password e dominio</a></li>
     <li><a href="#accept-certificates">Accetta automaticamente qualsiasi certificato del server
         (non sicuro)</a></li>
+    <li><a href="#screen-size">Schermo: risoluzione</a></li>
     <li><a href="#admin-session">Connetti alla sessione di amministrazione</a></li>
 </ul>
 </nav>
 
 <a name="host"></a>
-<h2>Nome, host e porta</h2>
+<h2>Nome e connessione</h2>
 <dl>
     <dt>Nome</dt>
     <dd>Facoltativo. Appare nella finestra Connessioni e come titolo della finestra di sessione. Se
@@ -38,7 +38,7 @@ Connessioni. È obbligatorio solo l’host.</p>
 </dl>
 
 <a name="logon"></a>
-<h2>Nome utente, password e dominio</h2>
+<h2>Autenticazione: nome utente, password e dominio</h2>
 <p>Redeep li usa per farti accedere automaticamente.</p>
 <dl>
     <dt>Nome utente</dt>
@@ -53,43 +53,6 @@ Connessioni. È obbligatorio solo l’host.</p>
 <p>La maggior parte dei computer Windows richiede nome utente e password prima di mostrare
 qualsiasi cosa (autenticazione a livello di rete). Se mancano o sono errati, la connessione non
 riesce e un messaggio lo indica.</p>
-
-<a name="screen-size"></a>
-<h2>Larghezza e altezza: dimensioni dello schermo</h2>
-<p>Larghezza e altezza sono le dimensioni della scrivania remota, in pixel, che Redeep richiede
-al momento della connessione. Cosa succede dopo dipende dall’host, e Redeep sceglie
-automaticamente il comportamento.</p>
-
-<h3>Host che possono cambiare le dimensioni della scrivania</h3>
-<p>Le versioni attuali di Windows possono cambiare le dimensioni della scrivania remota mentre
-sei collegato. Con questi host:</p>
-<ul>
-    <li>Larghezza e altezza sono solo le dimensioni iniziali.</li>
-    <li>Puoi ridimensionare liberamente la finestra di sessione. Dopodiché l’host adatta la
-        scrivania alle nuove dimensioni, così l’immagine appare sempre alle sue dimensioni reali,
-        pixel per pixel.</li>
-    <li>La finestra non ha proporzioni fisse e i comandi di scala del menu Finestra non sono
-        disponibili.</li>
-</ul>
-
-<h3>Host con dimensioni della scrivania fisse</h3>
-<p>Le versioni meno recenti di Windows e molti altri host mantengono la scrivania alle stesse
-dimensioni per tutta la sessione. Con questi host:</p>
-<ul>
-    <li>La scrivania mantiene la larghezza e l’altezza con cui è partita.</li>
-    <li>Redeep adatta la scala dell’immagine alla finestra. Quando ridimensioni la finestra, questa
-        mantiene le proporzioni della scrivania, così l’immagine non viene mai distorta.</li>
-    <li>Scegli <span class="ui">Finestra &gt; Ripristina scala al 100%</span> per mostrare la
-        scrivania pixel per pixel, se entra nello schermo. <span class="ui">Aumenta scala</span> e
-        <span class="ui">Riduci scala</span> cambiano le dimensioni a passi del 10%.</li>
-    <li>Se l’immagine appare sfocata, scegli una larghezza e un’altezza più vicine alle dimensioni
-        a cui usi la finestra.</li>
-</ul>
-
-<h3>Quando è l’host a scegliere le dimensioni</h3>
-<p>Un host può anche usare dimensioni diverse da quelle richieste. Ad esempio, quando ti colleghi
-alla sessione di qualcuno che sta già lavorando a un computer, ottieni le dimensioni dello
-schermo di quel computer. Redeep apre allora la finestra alle dimensioni usate dall’host.</p>
 
 <a name="accept-certificates"></a>
 <h2>Accetta automaticamente qualsiasi certificato del server (non sicuro)</h2>
@@ -114,6 +77,46 @@ completamente.</p>
 <p>I certificati accettati mentre l’opzione era attiva restano attendibili anche dopo averla
 disattivata. Per far controllare di nuovo un host a Redeep, elimina il relativo file come
 descritto in <a href="index.html#data">Dove Redeep conserva i tuoi dati</a>.</p>
+
+<a name="screen-size"></a>
+<h2>Schermo: risoluzione</h2>
+<p>Il menu <span class="ui">Risoluzione</span> imposta le dimensioni della scrivania remota,
+in pixel, che Redeep richiede al momento della connessione. Scegli una delle dimensioni
+standard, oppure <span class="ui">Personalizzata</span> per inserire qualsiasi
+<span class="ui">Larghezza</span> e <span class="ui">Altezza</span>. Se inserisci dimensioni
+standard, il menu torna a mostrarle. Cosa succede dopo dipende dall’host, e Redeep sceglie
+automaticamente il comportamento.</p>
+
+<h3>Host che possono cambiare le dimensioni della scrivania</h3>
+<p>Le versioni attuali di Windows possono cambiare le dimensioni della scrivania remota mentre
+sei collegato. Con questi host:</p>
+<ul>
+    <li>La risoluzione indica solo le dimensioni iniziali.</li>
+    <li>Puoi ridimensionare liberamente la finestra di sessione. Dopodiché l’host adatta la
+        scrivania alle nuove dimensioni, così l’immagine appare sempre alle sue dimensioni reali,
+        pixel per pixel.</li>
+    <li>La finestra non ha proporzioni fisse e i comandi di scala del menu Finestra non sono
+        disponibili.</li>
+</ul>
+
+<h3>Host con dimensioni della scrivania fisse</h3>
+<p>Le versioni meno recenti di Windows e molti altri host mantengono la scrivania alle stesse
+dimensioni per tutta la sessione. Con questi host:</p>
+<ul>
+    <li>La scrivania mantiene la larghezza e l’altezza con cui è partita.</li>
+    <li>Redeep adatta la scala dell’immagine alla finestra. Quando ridimensioni la finestra, questa
+        mantiene le proporzioni della scrivania, così l’immagine non viene mai distorta.</li>
+    <li>Scegli <span class="ui">Finestra &gt; Ripristina scala al 100%</span> per mostrare la
+        scrivania pixel per pixel, se entra nello schermo. <span class="ui">Aumenta scala</span> e
+        <span class="ui">Riduci scala</span> cambiano le dimensioni a passi del 10%.</li>
+    <li>Se l’immagine appare sfocata, scegli una risoluzione più vicina alle dimensioni
+        a cui usi la finestra.</li>
+</ul>
+
+<h3>Quando è l’host a scegliere le dimensioni</h3>
+<p>Un host può anche usare dimensioni diverse da quelle richieste. Ad esempio, quando ti colleghi
+alla sessione di qualcuno che sta già lavorando a un computer, ottieni le dimensioni dello
+schermo di quel computer. Redeep apre allora la finestra alle dimensioni usate dall’host.</p>
 
 <a name="admin-session"></a>
 <h2>Connetti alla sessione di amministrazione (/admin)</h2>

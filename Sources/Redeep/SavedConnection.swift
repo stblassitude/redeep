@@ -28,7 +28,7 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         username: String = "",
         domain: String = "",
         desktopWidth: Int = 1280,
-        desktopHeight: Int = 800,
+        desktopHeight: Int = 720,
         acceptAllCertificates: Bool = false,
         adminSession: Bool = false
     ) {

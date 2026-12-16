@@ -14,17 +14,17 @@ Solo el host es obligatorio.</p>
 
 <nav class="toc">
 <ul>
-    <li><a href="#host">Nombre, host y puerto</a></li>
-    <li><a href="#logon">Nombre de usuario, contraseña y dominio</a></li>
-    <li><a href="#screen-size">Ancho y alto: tamaño de pantalla</a></li>
+    <li><a href="#host">Nombre y conexión</a></li>
+    <li><a href="#logon">Autenticación: nombre de usuario, contraseña y dominio</a></li>
     <li><a href="#accept-certificates">Aceptar automáticamente cualquier certificado de servidor
         (no seguro)</a></li>
+    <li><a href="#screen-size">Pantalla: resolución</a></li>
     <li><a href="#admin-session">Conectarse a la sesión de administración</a></li>
 </ul>
 </nav>
 
 <a name="host"></a>
-<h2>Nombre, host y puerto</h2>
+<h2>Nombre y conexión</h2>
 <dl>
     <dt>Nombre</dt>
     <dd>Opcional. Se muestra en la ventana Conexiones y como título de la ventana de sesión. Si lo
@@ -38,7 +38,7 @@ Solo el host es obligatorio.</p>
 </dl>
 
 <a name="logon"></a>
-<h2>Nombre de usuario, contraseña y dominio</h2>
+<h2>Autenticación: nombre de usuario, contraseña y dominio</h2>
 <p>Redeep los usa para iniciar sesión automáticamente.</p>
 <dl>
     <dt>Nombre de usuario</dt>
@@ -53,43 +53,6 @@ Solo el host es obligatorio.</p>
 <p>La mayoría de los ordenadores Windows exigen el nombre de usuario y la contraseña antes de
 mostrar nada (autenticación a nivel de red). Si faltan o son incorrectos, la conexión falla con
 un mensaje que lo indica.</p>
-
-<a name="screen-size"></a>
-<h2>Ancho y alto: tamaño de pantalla</h2>
-<p>El ancho y el alto son el tamaño del escritorio remoto, en píxeles, que Redeep solicita al
-conectarse. Lo que ocurre después depende del host, y Redeep elige el comportamiento
-automáticamente.</p>
-
-<h3>Hosts que pueden cambiar el tamaño de su escritorio</h3>
-<p>Las versiones actuales de Windows pueden cambiar el tamaño del escritorio remoto mientras
-estás conectado. Con estos hosts:</p>
-<ul>
-    <li>El ancho y el alto son solo el tamaño inicial.</li>
-    <li>Puedes cambiar libremente el tamaño de la ventana de sesión. Después, el host ajusta el
-        escritorio al nuevo tamaño, de modo que la imagen se muestra siempre a su tamaño real,
-        píxel a píxel.</li>
-    <li>La ventana no tiene proporciones fijas, y los comandos de escala del menú Ventana no están
-        disponibles.</li>
-</ul>
-
-<h3>Hosts con un tamaño de escritorio fijo</h3>
-<p>Las versiones antiguas de Windows y muchos otros hosts mantienen el escritorio con el mismo
-tamaño durante toda la sesión. Con estos hosts:</p>
-<ul>
-    <li>El escritorio mantiene el ancho y el alto con los que empezó.</li>
-    <li>Redeep escala la imagen a la ventana. Al cambiar el tamaño de la ventana, esta conserva las
-        proporciones del escritorio, así que la imagen nunca se deforma.</li>
-    <li>Selecciona <span class="ui">Ventana &gt; Restablecer escala al 100 %</span> para ver el
-        escritorio píxel a píxel, si cabe en tu pantalla. <span class="ui">Aumentar escala</span>
-        y <span class="ui">Reducir escala</span> cambian el tamaño en pasos del 10 %.</li>
-    <li>Si la imagen se ve borrosa, elige un ancho y un alto más parecidos al tamaño con el que
-        usas la ventana.</li>
-</ul>
-
-<h3>Cuando el host elige el tamaño</h3>
-<p>Un host también puede usar un tamaño distinto del solicitado. Por ejemplo, si te conectas a
-la sesión de alguien que ya está trabajando en un ordenador, obtienes el tamaño de la pantalla de
-ese ordenador. Redeep abre entonces la ventana con el tamaño que usa el host.</p>
 
 <a name="accept-certificates"></a>
 <h2>Aceptar automáticamente cualquier certificado de servidor (no seguro)</h2>
@@ -114,6 +77,46 @@ completo.</p>
 <p>Los certificados aceptados mientras la opción estaba activada siguen siendo de confianza
 después de desactivarla. Para que Redeep vuelva a comprobar un host, elimina su archivo como se
 describe en <a href="index.html#data">Dónde guarda Redeep tus datos</a>.</p>
+
+<a name="screen-size"></a>
+<h2>Pantalla: resolución</h2>
+<p>El menú <span class="ui">Resolución</span> fija el tamaño del escritorio remoto, en
+píxeles, que Redeep solicita al conectarse. Elige uno de los tamaños estándar, o
+<span class="ui">Personalizada</span> para introducir cualquier
+<span class="ui">Ancho</span> y <span class="ui">Alto</span>. Si introduces un tamaño
+estándar, el menú vuelve a mostrarlo. Lo que ocurre después depende del host, y Redeep elige
+el comportamiento automáticamente.</p>
+
+<h3>Hosts que pueden cambiar el tamaño de su escritorio</h3>
+<p>Las versiones actuales de Windows pueden cambiar el tamaño del escritorio remoto mientras
+estás conectado. Con estos hosts:</p>
+<ul>
+    <li>La resolución es solo el tamaño inicial.</li>
+    <li>Puedes cambiar libremente el tamaño de la ventana de sesión. Después, el host ajusta el
+        escritorio al nuevo tamaño, de modo que la imagen se muestra siempre a su tamaño real,
+        píxel a píxel.</li>
+    <li>La ventana no tiene proporciones fijas, y los comandos de escala del menú Ventana no están
+        disponibles.</li>
+</ul>
+
+<h3>Hosts con un tamaño de escritorio fijo</h3>
+<p>Las versiones antiguas de Windows y muchos otros hosts mantienen el escritorio con el mismo
+tamaño durante toda la sesión. Con estos hosts:</p>
+<ul>
+    <li>El escritorio mantiene el ancho y el alto con los que empezó.</li>
+    <li>Redeep escala la imagen a la ventana. Al cambiar el tamaño de la ventana, esta conserva las
+        proporciones del escritorio, así que la imagen nunca se deforma.</li>
+    <li>Selecciona <span class="ui">Ventana &gt; Restablecer escala al 100 %</span> para ver el
+        escritorio píxel a píxel, si cabe en tu pantalla. <span class="ui">Aumentar escala</span>
+        y <span class="ui">Reducir escala</span> cambian el tamaño en pasos del 10 %.</li>
+    <li>Si la imagen se ve borrosa, elige una resolución más parecida al tamaño con el que
+        usas la ventana.</li>
+</ul>
+
+<h3>Cuando el host elige el tamaño</h3>
+<p>Un host también puede usar un tamaño distinto del solicitado. Por ejemplo, si te conectas a
+la sesión de alguien que ya está trabajando en un ordenador, obtienes el tamaño de la pantalla de
+ese ordenador. Redeep abre entonces la ventana con el tamaño que usa el host.</p>
 
 <a name="admin-session"></a>
 <h2>Conectarse a la sesión de administración (/admin)</h2>

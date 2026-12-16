@@ -14,17 +14,17 @@ Conexões. Apenas o host é obrigatório.</p>
 
 <nav class="toc">
 <ul>
-    <li><a href="#host">Nome, host e porta</a></li>
-    <li><a href="#logon">Nome de usuário, senha e domínio</a></li>
-    <li><a href="#screen-size">Largura e altura: tamanho da tela</a></li>
+    <li><a href="#host">Nome e conexão</a></li>
+    <li><a href="#logon">Autenticação: nome de usuário, senha e domínio</a></li>
     <li><a href="#accept-certificates">Aceitar automaticamente qualquer certificado de servidor
         (inseguro)</a></li>
+    <li><a href="#screen-size">Tela: resolução</a></li>
     <li><a href="#admin-session">Conectar à sessão de administração</a></li>
 </ul>
 </nav>
 
 <a name="host"></a>
-<h2>Nome, host e porta</h2>
+<h2>Nome e conexão</h2>
 <dl>
     <dt>Nome</dt>
     <dd>Opcional. Aparece na janela Conexões e como título da janela de sessão. Se ficar vazio, o
@@ -38,7 +38,7 @@ Conexões. Apenas o host é obrigatório.</p>
 </dl>
 
 <a name="logon"></a>
-<h2>Nome de usuário, senha e domínio</h2>
+<h2>Autenticação: nome de usuário, senha e domínio</h2>
 <p>O Redeep usa essas informações para iniciar a sessão automaticamente.</p>
 <dl>
     <dt>Nome de usuário</dt>
@@ -53,42 +53,6 @@ Conexões. Apenas o host é obrigatório.</p>
 <p>A maioria dos computadores Windows exige o nome de usuário e a senha antes de mostrar
 qualquer coisa (Autenticação no Nível da Rede). Se estiverem faltando ou errados, a conexão
 falha com uma mensagem que informa isso.</p>
-
-<a name="screen-size"></a>
-<h2>Largura e altura: tamanho da tela</h2>
-<p>A largura e a altura são o tamanho da mesa remota, em pixels, que o Redeep solicita ao se
-conectar. O que acontece em seguida depende do host, e o Redeep escolhe o comportamento
-automaticamente.</p>
-
-<h3>Hosts que podem alterar o tamanho da mesa</h3>
-<p>As versões atuais do Windows podem alterar o tamanho da mesa remota enquanto você está
-conectado. Com esses hosts:</p>
-<ul>
-    <li>A largura e a altura são apenas o tamanho inicial.</li>
-    <li>Você pode redimensionar a janela de sessão livremente. Depois, o host ajusta a mesa ao
-        novo tamanho, para que a imagem apareça sempre no tamanho real, pixel por pixel.</li>
-    <li>A janela não tem proporções fixas, e os comandos de escala do menu Janela não ficam
-        disponíveis.</li>
-</ul>
-
-<h3>Hosts com tamanho de mesa fixo</h3>
-<p>Versões mais antigas do Windows e muitos outros hosts mantêm a mesa no mesmo tamanho durante
-toda a sessão. Com esses hosts:</p>
-<ul>
-    <li>A mesa mantém a largura e a altura com que começou.</li>
-    <li>O Redeep ajusta a escala da imagem à janela. Quando você redimensiona a janela, ela mantém
-        as proporções da mesa, para que a imagem nunca fique distorcida.</li>
-    <li>Escolha <span class="ui">Janela &gt; Redefinir Escala para 100%</span> para mostrar a mesa
-        pixel por pixel, se ela couber na sua tela. <span class="ui">Aumentar Escala</span> e
-        <span class="ui">Diminuir Escala</span> alteram o tamanho em etapas de 10%.</li>
-    <li>Se a imagem parecer borrada, escolha uma largura e uma altura mais próximas do tamanho em
-        que você usa a janela.</li>
-</ul>
-
-<h3>Quando o host escolhe o tamanho</h3>
-<p>Um host também pode usar um tamanho diferente do solicitado. Por exemplo, quando você se
-conecta à sessão de alguém que já está trabalhando em um computador, você recebe o tamanho da
-tela desse computador. O Redeep então abre a janela no tamanho que o host usa.</p>
 
 <a name="accept-certificates"></a>
 <h2>Aceitar automaticamente qualquer certificado de servidor (inseguro)</h2>
@@ -115,6 +79,45 @@ totalmente.</p>
 <p>Certificados aceitos enquanto a opção estava ativada continuam confiáveis depois que você a
 desativa. Para que o Redeep verifique um host de novo, apague o arquivo dele como descrito em
 <a href="index.html#data">Onde o Redeep guarda os seus dados</a>.</p>
+
+<a name="screen-size"></a>
+<h2>Tela: resolução</h2>
+<p>O menu <span class="ui">Resolução</span> define o tamanho da mesa remota, em pixels, que
+o Redeep solicita ao se conectar. Escolha um dos tamanhos padrão, ou
+<span class="ui">Personalizada</span> para digitar qualquer <span class="ui">Largura</span>
+e <span class="ui">Altura</span>. Se você digitar um tamanho padrão, o menu volta a
+mostrá-lo. O que acontece em seguida depende do host, e o Redeep escolhe o comportamento
+automaticamente.</p>
+
+<h3>Hosts que podem alterar o tamanho da mesa</h3>
+<p>As versões atuais do Windows podem alterar o tamanho da mesa remota enquanto você está
+conectado. Com esses hosts:</p>
+<ul>
+    <li>A resolução é apenas o tamanho inicial.</li>
+    <li>Você pode redimensionar a janela de sessão livremente. Depois, o host ajusta a mesa ao
+        novo tamanho, para que a imagem apareça sempre no tamanho real, pixel por pixel.</li>
+    <li>A janela não tem proporções fixas, e os comandos de escala do menu Janela não ficam
+        disponíveis.</li>
+</ul>
+
+<h3>Hosts com tamanho de mesa fixo</h3>
+<p>Versões mais antigas do Windows e muitos outros hosts mantêm a mesa no mesmo tamanho durante
+toda a sessão. Com esses hosts:</p>
+<ul>
+    <li>A mesa mantém a largura e a altura com que começou.</li>
+    <li>O Redeep ajusta a escala da imagem à janela. Quando você redimensiona a janela, ela mantém
+        as proporções da mesa, para que a imagem nunca fique distorcida.</li>
+    <li>Escolha <span class="ui">Janela &gt; Redefinir Escala para 100%</span> para mostrar a mesa
+        pixel por pixel, se ela couber na sua tela. <span class="ui">Aumentar Escala</span> e
+        <span class="ui">Diminuir Escala</span> alteram o tamanho em etapas de 10%.</li>
+    <li>Se a imagem parecer borrada, escolha uma resolução mais próxima do tamanho em
+        que você usa a janela.</li>
+</ul>
+
+<h3>Quando o host escolhe o tamanho</h3>
+<p>Um host também pode usar um tamanho diferente do solicitado. Por exemplo, quando você se
+conecta à sessão de alguém que já está trabalhando em um computador, você recebe o tamanho da
+tela desse computador. O Redeep então abre a janela no tamanho que o host usa.</p>
 
 <a name="admin-session"></a>
 <h2>Conectar à sessão de administração (/admin)</h2>

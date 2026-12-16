@@ -14,17 +14,17 @@ hinzufügst oder bearbeitest. Nur der Host ist erforderlich.</p>
 
 <nav class="toc">
 <ul>
-    <li><a href="#host">Name, Host und Port</a></li>
-    <li><a href="#logon">Benutzername, Passwort und Domäne</a></li>
-    <li><a href="#screen-size">Breite und Höhe: Bildschirmgröße</a></li>
+    <li><a href="#host">Name und Verbindung</a></li>
+    <li><a href="#logon">Anmeldung: Benutzername, Passwort und Domäne</a></li>
     <li><a href="#accept-certificates">Jedes Serverzertifikat automatisch akzeptieren
         (unsicher)</a></li>
+    <li><a href="#screen-size">Anzeige: Auflösung</a></li>
     <li><a href="#admin-session">Mit Administratorsitzung verbinden</a></li>
 </ul>
 </nav>
 
 <a name="host"></a>
-<h2>Name, Host und Port</h2>
+<h2>Name und Verbindung</h2>
 <dl>
     <dt>Name</dt>
     <dd>Optional. Wird im Fenster „Verbindungen“ und als Titel des Sitzungsfensters angezeigt.
@@ -38,7 +38,7 @@ hinzufügst oder bearbeitest. Nur der Host ist erforderlich.</p>
 </dl>
 
 <a name="logon"></a>
-<h2>Benutzername, Passwort und Domäne</h2>
+<h2>Anmeldung: Benutzername, Passwort und Domäne</h2>
 <p>Damit meldet dich Redeep automatisch an.</p>
 <dl>
     <dt>Benutzername</dt>
@@ -53,44 +53,6 @@ hinzufügst oder bearbeitest. Nur der Host ist erforderlich.</p>
 <p>Die meisten Windows-Computer verlangen Benutzername und Passwort, bevor sie überhaupt etwas
 anzeigen (Authentifizierung auf Netzwerkebene). Fehlen sie oder sind sie falsch, schlägt die
 Verbindung mit einer entsprechenden Meldung fehl.</p>
-
-<a name="screen-size"></a>
-<h2>Breite und Höhe: Bildschirmgröße</h2>
-<p>Breite und Höhe sind die Größe des entfernten Desktops in Pixeln, die Redeep beim Verbinden
-anfordert. Wie es weitergeht, hängt vom Host ab; Redeep wählt das Verhalten automatisch.</p>
-
-<h3>Hosts, die ihre Desktopgröße ändern können</h3>
-<p>Aktuelle Windows-Versionen können die Größe des entfernten Desktops ändern, während du
-verbunden bist. Bei diesen Hosts gilt:</p>
-<ul>
-    <li>Breite und Höhe sind nur die Anfangsgröße.</li>
-    <li>Du kannst die Größe des Sitzungsfensters frei ändern. Danach passt der Host den Desktop an
-        die neue Größe an, sodass das Bild immer in seiner tatsächlichen Größe erscheint, Pixel für
-        Pixel.</li>
-    <li>Das Fenster hat keine festen Proportionen, und die Skalierungsbefehle im Menü „Fenster“
-        sind nicht verfügbar.</li>
-</ul>
-
-<h3>Hosts mit fester Desktopgröße</h3>
-<p>Ältere Windows-Versionen und viele andere Hosts behalten den Desktop während der ganzen
-Sitzung in einer Größe. Bei diesen Hosts gilt:</p>
-<ul>
-    <li>Der Desktop behält die Breite und Höhe, mit der er gestartet ist.</li>
-    <li>Redeep skaliert das Bild auf das Fenster. Wenn du die Fenstergröße änderst, bleiben die
-        Proportionen des Desktops erhalten, sodass das Bild nie verzerrt wird.</li>
-    <li>Wähle <span class="ui">Fenster &gt; Skalierung auf 100 % zurücksetzen</span>, um den
-        Desktop Pixel für Pixel anzuzeigen, sofern er auf deinen Bildschirm passt.
-        <span class="ui">Skalierung vergrößern</span> und
-        <span class="ui">Skalierung verkleinern</span> ändern die Größe in Schritten von 10 %.</li>
-    <li>Wirkt das Bild unscharf, wähle eine Breite und Höhe, die näher an der Größe liegt, in der
-        du das Fenster verwendest.</li>
-</ul>
-
-<h3>Wenn der Host die Größe bestimmt</h3>
-<p>Ein Host kann auch eine andere Größe verwenden als die angeforderte. Verbindest du dich zum
-Beispiel mit der Sitzung von jemandem, der gerade an einem Computer arbeitet, bekommst du die
-Größe des Bildschirms dieses Computers. Redeep öffnet das Fenster dann in der Größe, die der Host
-verwendet.</p>
 
 <a name="accept-certificates"></a>
 <h2>Jedes Serverzertifikat automatisch akzeptieren (unsicher)</h2>
@@ -117,6 +79,48 @@ kontrollierst.</p>
 <p>Zertifikate, die bei eingeschalteter Option akzeptiert wurden, bleiben vertrauenswürdig, auch
 nachdem du sie ausschaltest. Damit Redeep einen Host wieder prüft, lösche seine Datei wie unter
 <a href="index.html#data">Wo Redeep deine Daten aufbewahrt</a> beschrieben.</p>
+
+<a name="screen-size"></a>
+<h2>Anzeige: Auflösung</h2>
+<p>Das Menü <span class="ui">Auflösung</span> legt die Größe des entfernten Desktops in
+Pixeln fest, die Redeep beim Verbinden anfordert. Wähle eine der Standardgrößen oder
+<span class="ui">Eigene</span>, um <span class="ui">Breite</span> und
+<span class="ui">Höhe</span> selbst einzugeben. Gibst du dort eine Standardgröße ein, zeigt
+das Menü wieder diese an. Wie es weitergeht, hängt vom Host ab; Redeep wählt das Verhalten
+automatisch.</p>
+
+<h3>Hosts, die ihre Desktopgröße ändern können</h3>
+<p>Aktuelle Windows-Versionen können die Größe des entfernten Desktops ändern, während du
+verbunden bist. Bei diesen Hosts gilt:</p>
+<ul>
+    <li>Die Auflösung ist nur die Anfangsgröße.</li>
+    <li>Du kannst die Größe des Sitzungsfensters frei ändern. Danach passt der Host den Desktop an
+        die neue Größe an, sodass das Bild immer in seiner tatsächlichen Größe erscheint, Pixel für
+        Pixel.</li>
+    <li>Das Fenster hat keine festen Proportionen, und die Skalierungsbefehle im Menü „Fenster“
+        sind nicht verfügbar.</li>
+</ul>
+
+<h3>Hosts mit fester Desktopgröße</h3>
+<p>Ältere Windows-Versionen und viele andere Hosts behalten den Desktop während der ganzen
+Sitzung in einer Größe. Bei diesen Hosts gilt:</p>
+<ul>
+    <li>Der Desktop behält die Breite und Höhe, mit der er gestartet ist.</li>
+    <li>Redeep skaliert das Bild auf das Fenster. Wenn du die Fenstergröße änderst, bleiben die
+        Proportionen des Desktops erhalten, sodass das Bild nie verzerrt wird.</li>
+    <li>Wähle <span class="ui">Fenster &gt; Skalierung auf 100 % zurücksetzen</span>, um den
+        Desktop Pixel für Pixel anzuzeigen, sofern er auf deinen Bildschirm passt.
+        <span class="ui">Skalierung vergrößern</span> und
+        <span class="ui">Skalierung verkleinern</span> ändern die Größe in Schritten von 10 %.</li>
+    <li>Wirkt das Bild unscharf, wähle eine Auflösung, die näher an der Größe liegt, in der
+        du das Fenster verwendest.</li>
+</ul>
+
+<h3>Wenn der Host die Größe bestimmt</h3>
+<p>Ein Host kann auch eine andere Größe verwenden als die angeforderte. Verbindest du dich zum
+Beispiel mit der Sitzung von jemandem, der gerade an einem Computer arbeitet, bekommst du die
+Größe des Bildschirms dieses Computers. Redeep öffnet das Fenster dann in der Größe, die der Host
+verwendet.</p>
 
 <a name="admin-session"></a>
 <h2>Mit Administratorsitzung verbinden (/admin)</h2>
