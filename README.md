@@ -11,8 +11,8 @@ Windows (or other RDP) desktop over the network, renders the session into an
 
 - Swift / SwiftUI app (macOS 14+)
 - Connections window: a list of saved connections (name, hostname, port,
-  credentials, desktop size), persisted in the app's preferences — connect, add,
-  edit and remove entries. The optional name is shown as the window title and
+  credentials, desktop size), persisted in the app's preferences, with the
+  passwords in the login keychain — connect, add, edit and remove entries. The optional name is shown as the window title and
   falls back to the hostname when left empty
 - Per-connection session window: each connection opens its own resizable window
   titled with the connection name, at the requested desktop size (1:1 — scaled
@@ -40,7 +40,17 @@ Windows (or other RDP) desktop over the network, renders the session into an
 - Clipboard redirection (text): the local pasteboard is advertised to the host and
   the host's clipboard text is written back to the local pasteboard — both
   directions, both via the cliprdr channel
-- Certificate acceptance toggle (accept any server certificate, or reject)
+- Server certificates: a certificate FreeRDP cannot verify is shown for the
+  user to trust (always or once) or reject, with a stronger warning when it
+  has changed. Per connection, "Automatically accept any server certificate
+  (insecure)" skips the check. Trusted certificates are stored in
+  `~/Library/Application Support/com.stblassitude.redeep/FreeRDP`
+- Optional admin session (`mstsc /admin`)
+- Help window (Help → Redeep Help, ⌘?): an overview and a page on the
+  connection settings (also reached from the ? button in the connection
+  dialog), HTML pages in `Resources/Help` shown with WebKit. The packaged app
+  also carries them as an Apple Help Book, so Tips and the Help menu's search
+  find them
 - Auto-logon with stored credentials
 - About window (Redeep menu → About Redeep): app version, a link to the GitHub
   repository, and the version of the linked FreeRDP library
@@ -52,11 +62,27 @@ Windows (or other RDP) desktop over the network, renders the session into an
   place and relaunched. If the app's folder is not writable, the new app is
   saved in Downloads and shown in the Finder instead
 
-## Known limitations (v1)
+## Not supported and known limitations
 
+Redeep implements the desktop, input and text clipboard. These RDP features are
+not supported (the corresponding FreeRDP channels are not built, see
+`scripts/build-freerdp.sh`):
+
+- **Audio**: no sound output (rdpsnd) and no microphone input (audin).
+- **Device redirection**: no drives/folders, printers, smart cards, serial or
+  parallel ports (rdpdr), no USB devices (urbdrc), no cameras (rdpecam).
+- **Clipboard beyond text**: no files or images.
+- **Multiple monitors**: one window, one display.
+- **RemoteApp** (rail): no seamless remote application windows.
+- **Video**: no H.264/AVC codecs (built without FFmpeg) and no video
+  redirection or geometry tracking.
+- **Touch and pen input** (rdpei), advanced input (ainput), location.
+- **Remote Assistance** (remdesk, encomsp).
+- **Connection options**: no RD Gateway settings, no Microsoft Entra ID (AAD)
+  sign-in, no UDP multitransport — direct TCP connections only.
 - **No interactive auth prompt.** Credentials are taken from the saved connection.
-  If the server rejects them, the connection fails.
-- **No multi-monitor / display-control layouts.** Single fullscreen-ish view.
+  If the server rejects them, the connection fails; expired passwords cannot
+  be changed.
 - macOS system/app-level shortcuts (e.g. Cmd+C, Cmd+Q, Cmd+Tab) are intercepted locally and are not forwarded. Only plain modifier+key combinations are forwarded — Ctrl+Alt+Del works via Fn-Control-Option-Delete.
 - The connection runs on a single background thread; there is no reconnect/retry UI.
 

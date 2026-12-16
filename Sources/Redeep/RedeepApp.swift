@@ -25,6 +25,10 @@ struct RedeepApp: App {
             CommandGroup(replacing: .appInfo) {
                 AboutMenuButton()
             }
+            // Help → Redeep Help opens the app's Help window.
+            CommandGroup(replacing: .help) {
+                HelpMenuButton()
+            }
             // Help → Check for Updates… looks for a newer GitHub release.
             CommandGroup(after: .help) {
                 Button("Check for Updates…") {
@@ -88,6 +92,27 @@ struct RedeepApp: App {
         .defaultLaunchBehavior(.suppressed)
         .defaultWindowPlacement { _, _ in WindowPlacement(.center) }
         .commandsRemoved()
+
+        // Redeep Help: opened from the Help menu or a help button, never at
+        // launch or by state restoration. Listed in the Window menu.
+        Window("Redeep Help", id: HelpController.windowID) {
+            HelpView()
+        }
+        .defaultSize(width: 760, height: 680)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+    }
+}
+
+/// The "Redeep Help" menu item — a view, so it can reach `openWindow`.
+private struct HelpMenuButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Redeep Help") {
+            HelpController.shared.show(.overview, openWindow: openWindow)
+        }
+        .keyboardShortcut("?", modifiers: .command)
     }
 }
 
@@ -113,6 +138,7 @@ private struct AboutMenuButton: View {
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         activateApp()
+        HelpController.registerHelpBook()
         // Background update check — at most once a day; silent unless an
         // update is available.
         UpdateController.shared.checkAutomaticallyIfDue()

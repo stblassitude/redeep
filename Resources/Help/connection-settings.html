@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Connection settings</title>
+    <meta name="description" content="The options of a saved connection: host, logon, screen size, certificates and admin session.">
+    <link rel="stylesheet" href="help.css">
+</head>
+<body>
+<a name="connection-settings"></a>
+<h1>Connection settings</h1>
+<p class="lead">These options appear when you add or edit a connection in the Connections
+window. Only the host is required.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#host">Name, host and port</a></li>
+    <li><a href="#logon">Username, password and domain</a></li>
+    <li><a href="#screen-size">Width and height: screen size</a></li>
+    <li><a href="#accept-certificates">Automatically accept any server certificate
+        (insecure)</a></li>
+    <li><a href="#admin-session">Connect to admin session</a></li>
+</ul>
+</nav>
+
+<a name="host"></a>
+<h2>Name, host and port</h2>
+<dl>
+    <dt>Name</dt>
+    <dd>Optional. Shown in the Connections window and as the title of the session window. If
+        you leave it empty, the host name is used.</dd>
+    <dt>Host</dt>
+    <dd>The name or IP address of the computer to connect to, for example
+        <code>office-pc.example.com</code> or <code>192.168.1.10</code>.</dd>
+    <dt>Port</dt>
+    <dd>The port the host listens on. Leave it at <code>3389</code>, the standard Remote
+        Desktop port, unless the host is set up differently.</dd>
+</dl>
+
+<a name="logon"></a>
+<h2>Username, password and domain</h2>
+<p>Redeep uses these to log you on automatically.</p>
+<dl>
+    <dt>Username</dt>
+    <dd>The account on the remote computer.</dd>
+    <dt>Password</dt>
+    <dd>The account’s password. Redeep keeps it in your login keychain, not in its
+        preferences.</dd>
+    <dt>Domain</dt>
+    <dd>For an account in a Windows domain, the domain’s name. Leave it empty for an account
+        on the computer itself.</dd>
+</dl>
+<p>Most Windows computers require the username and password before they show anything
+(Network Level Authentication). If they are missing or wrong, the connection fails with a
+message saying so.</p>
+
+<a name="screen-size"></a>
+<h2>Width and height: screen size</h2>
+<p>Width and height are the size of the remote desktop, in pixels, that Redeep asks for when
+it connects. What happens next depends on the host, and Redeep picks the behavior
+automatically.</p>
+
+<h3>Hosts that can change their desktop size</h3>
+<p>Current versions of Windows can change the size of the remote desktop while you are
+connected. With these hosts:</p>
+<ul>
+    <li>Width and height are only the size you start with.</li>
+    <li>You can resize the session window freely. After you resize it, the host changes the
+        desktop to the new size, so the picture always shows at its actual size, pixel for
+        pixel.</li>
+    <li>The window keeps no fixed proportions, and the scale commands in the Window menu are
+        not available.</li>
+</ul>
+
+<h3>Hosts with a fixed desktop size</h3>
+<p>Older versions of Windows and many other hosts keep the desktop at one size for the whole
+session. With these hosts:</p>
+<ul>
+    <li>The desktop stays at the width and height it started with.</li>
+    <li>Redeep scales the picture to fit the window. When you resize the window, it keeps the
+        desktop’s proportions, so the picture is never distorted.</li>
+    <li>Choose <span class="ui">Window &gt; Reset Scale to 100%</span> to show the desktop
+        pixel for pixel, if it fits on your screen. <span class="ui">Increase Scale</span> and
+        <span class="ui">Decrease Scale</span> change the size in steps of 10%.</li>
+    <li>If the picture looks blurry, choose a width and height closer to the size you use the
+        window at.</li>
+</ul>
+
+<h3>When the host chooses the size</h3>
+<p>A host can also use a different size from the one you asked for. For example, when you
+connect to the session of someone already working at a computer, you get the size of that
+computer’s screen. Redeep then opens the window at the size the host uses.</p>
+
+<a name="accept-certificates"></a>
+<h2>Automatically accept any server certificate (insecure)</h2>
+<p>When you connect, the host presents a certificate that proves its identity. Normally,
+Redeep accepts a certificate only if your Mac can check it, or if you trusted it before.
+Otherwise, Redeep shows the certificate and asks whether you trust it. See
+<a href="index.html#certificates">Verify a host’s certificate</a>.</p>
+<p>When you select this option, Redeep skips that check for this connection. It accepts
+whatever certificate the host presents, without asking, and remembers it as trusted. This
+includes a certificate that is different from the one the host presented before.</p>
+
+<div class="box warning">
+<p><strong>Why this is risky:</strong> with this option on, Redeep cannot tell the real host
+from an impostor. Someone who can intercept your network traffic, for example on public
+Wi-Fi or on a compromised network, can pose as the host without you noticing. They may then
+be able to capture your password, and see and change everything you do in the
+session.</p>
+</div>
+<p>Leave this option off. When Redeep asks about a certificate, verifying it once and
+choosing <span class="ui">Trust Always</span> means you are not asked again, and you keep the
+protection. Only consider turning it on for test computers on a network you completely
+control.</p>
+<p>Certificates accepted while the option was on stay trusted after you turn it off. To have
+Redeep check a host again, delete its file as described in
+<a href="index.html#data">Where Redeep keeps your data</a>.</p>
+
+<a name="admin-session"></a>
+<h2>Connect to admin session (/admin)</h2>
+<p>Asks the host for its administrative session, like the <code>/admin</code> option of
+Microsoft’s Remote Desktop client.</p>
+<ul>
+    <li>On Windows Server, this is a session for administering the server. It does not use a
+        Remote Desktop Services license and is not counted against the connection limit. It
+        is <em>not</em> the session shown on the server’s own monitor.</li>
+    <li>On Windows for desktops, such as Windows 11, there is only one session anyway, and
+        this option makes no difference.</li>
+</ul>
+<p>Leave this option off unless you administer a server that runs Remote Desktop
+Services.</p>
+</body>
+</html>

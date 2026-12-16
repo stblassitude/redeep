@@ -26,6 +26,7 @@ struct ConnectionFormView: View {
     @State private var errorMessage: String?
 
     @FocusState private var hostnameFocused: Bool
+    @Environment(\.openWindow) private var openWindow
 
     init(
         initial: SavedConnection,
@@ -106,6 +107,11 @@ struct ConnectionFormView: View {
             }
 
             HStack {
+                // The standard help button, lower left: opens the help topic
+                // on these settings.
+                HelpLink {
+                    HelpController.shared.show(.connectionSettings, openWindow: openWindow)
+                }
                 Spacer()
                 Button("Cancel") {
                     onCancel()

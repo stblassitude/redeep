@@ -53,6 +53,22 @@ cp "$REPO_ROOT/scripts/Info.plist" "$CONTENTS/Info.plist"
 mkdir -p "$CONTENTS/Resources"
 cp "$REPO_ROOT/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
 
+# 4b. Help: the pages in Resources/Help, packaged as an Apple Help Book, so
+#     Tips and the Help menu's search find them. The app's own Help window
+#     shows the same pages, from the help book. The book is versioned like
+#     the app; its indexes (anchors for Tips, Core Spotlight for search) are
+#     generated here, not committed.
+echo "==> Building the help book"
+HELP_BOOK="$CONTENTS/Resources/Redeep.help"
+HELP_LPROJ="$HELP_BOOK/Contents/Resources/en.lproj"
+mkdir -p "$HELP_LPROJ"
+cp "$REPO_ROOT/scripts/HelpBook-Info.plist" "$HELP_BOOK/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$HELP_BOOK/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$HELP_BOOK/Contents/Info.plist"
+cp -R "$REPO_ROOT/Resources/Help/" "$HELP_LPROJ/"
+hiutil -I lsm -Caf "$HELP_LPROJ/Redeep.helpindex" "$HELP_LPROJ"
+hiutil -I corespotlight -Caf "$HELP_LPROJ/Redeep.cshelpindex" -l en "$HELP_LPROJ"
+
 # 5. Fix rpaths -----------------------------------------------------------------
 #    Point the executable at its own Frameworks directory.
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/$APP_NAME" 2>/dev/null || true

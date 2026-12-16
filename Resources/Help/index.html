@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Redeep Help</title>
+    <meta name="AppleTitle" content="Redeep Help">
+    <meta name="description" content="Connect to Windows desktops and other RDP hosts from your Mac.">
+    <link rel="stylesheet" href="help.css">
+</head>
+<body>
+<a name="redeep-help"></a>
+<h1>Redeep Help</h1>
+<p class="lead">Redeep connects your Mac to Windows desktops and other computers that offer
+Remote Desktop (RDP). The remote desktop appears in a window on your Mac, and your mouse,
+keyboard and clipboard work with it.</p>
+
+<nav class="toc">
+<ul>
+    <li><a href="#connections">Save and open connections</a></li>
+    <li><a href="#session-window">Work in a session window</a></li>
+    <li><a href="#keyboard">Keyboard, mouse and clipboard</a></li>
+    <li><a href="#certificates">Verify a host’s certificate</a></li>
+    <li><a href="#data">Where Redeep keeps your data</a></li>
+    <li><a href="#limitations">What Redeep doesn’t do</a></li>
+    <li><a href="connection-settings.html">Connection settings</a> — every option explained</li>
+</ul>
+</nav>
+
+<a name="connections"></a>
+<h2>Save and open connections</h2>
+<p>The <span class="ui">Connections</span> window lists the computers you connect to.</p>
+<ul>
+    <li>To add one, click <span class="ui">Add</span> and enter at least the host name or IP
+        address. See <a href="connection-settings.html">Connection settings</a> for the other
+        options.</li>
+    <li>To connect, double-click the connection, or select it and click
+        <span class="ui">Connect</span>.</li>
+    <li>To change or remove a connection, select it and click <span class="ui">Edit</span> or
+        <span class="ui">Delete</span>.</li>
+</ul>
+<p>Each connection opens in its own window. If it is already open, Redeep brings that window
+to the front instead of connecting a second time. While the connection is being set up, the
+window shows its progress, and why it failed if it does. Close the window to disconnect.</p>
+
+<a name="session-window"></a>
+<h2>Work in a session window</h2>
+<p>The session window opens at the size of the remote desktop, made smaller if necessary to
+fit your screen. What happens when you resize it depends on the host:</p>
+<ul>
+    <li><strong>Hosts that can change their desktop size</strong> (current versions of
+        Windows): the remote desktop takes on the size of the window. Resize the window
+        freely, and the host adjusts its desktop to match.</li>
+    <li><strong>All other hosts:</strong> the desktop keeps its size, and Redeep scales the
+        picture to the window. The window keeps the desktop’s proportions. Use
+        <span class="ui">Window &gt; Reset Scale to 100%</span>,
+        <span class="ui">Increase Scale</span> and <span class="ui">Decrease Scale</span> to
+        change the scale in steps.</li>
+</ul>
+<p>Redeep picks the right behavior automatically. <a href="connection-settings.html#screen-size">Screen
+size</a> explains both in more detail.</p>
+<p>To use the whole screen, click the green button in the window’s title bar, or press
+<kbd>Control</kbd>-<kbd>Command</kbd>-<kbd>F</kbd>. Full screen counts as a resize: the
+desktop adapts or scales just as it does in a window.</p>
+
+<a name="keyboard"></a>
+<h2>Keyboard, mouse and clipboard</h2>
+<ul>
+    <li>Keys you type go to the remote computer, with the keyboard layout set on the
+        host.</li>
+    <li>Shortcuts with the Command key, such as <kbd>Command</kbd>-<kbd>Q</kbd> or
+        <kbd>Command</kbd>-<kbd>Tab</kbd>, stay on your Mac.</li>
+    <li>To send Ctrl-Alt-Del, press
+        <kbd>Fn</kbd>-<kbd>Control</kbd>-<kbd>Option</kbd>-<kbd>Delete</kbd>.</li>
+    <li>Text you copy on your Mac can be pasted on the remote computer, and the other way
+        round.</li>
+</ul>
+
+<a name="certificates"></a>
+<h2>Verify a host’s certificate</h2>
+<p>A certificate proves that you are connected to the computer you meant to connect to, and
+not to someone pretending to be it. Most Windows computers use a certificate they made
+themselves, which your Mac cannot check on its own. The first time you connect to such a
+host, Redeep shows the certificate and asks you to decide:</p>
+<dl>
+    <dt>Trust Always</dt>
+    <dd>Connect, and remember the certificate: Redeep will not ask again for this host
+        until its certificate changes.</dd>
+    <dt>Trust Once</dt>
+    <dd>Connect this time only; Redeep will ask again next time.</dd>
+    <dt>Cancel</dt>
+    <dd>Do not connect.</dd>
+</dl>
+<p>To be sure, compare the fingerprint Redeep shows with the one on the host. On Windows,
+this PowerShell command shows the fingerprint of the Remote Desktop certificate in the same
+form (with dashes instead of colons):</p>
+<p class="box"><code>Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | ForEach-Object {
+[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($_.RawData)) }</code></p>
+<div class="box warning">
+<p><strong>If Redeep says a certificate has changed,</strong> the host now presents a
+different certificate from the one you trusted before. That is expected after the host’s
+certificate was renewed or the computer was reinstalled. Otherwise it can mean that
+someone is intercepting the connection. Only continue if you know why the certificate
+changed.</p>
+</div>
+<p>You can also turn off these checks for a connection; see
+<a href="connection-settings.html#accept-certificates">Automatically accept any server
+certificate</a> for why that is risky.</p>
+
+<a name="data"></a>
+<h2>Where Redeep keeps your data</h2>
+<ul>
+    <li><strong>Connections</strong> are saved in Redeep’s preferences.</li>
+    <li><strong>Passwords</strong> are kept in your login keychain, where you can see them in
+        Keychain Access as “Redeep: <em>connection name</em>”.</li>
+    <li><strong>Trusted certificates</strong> are kept in
+        <code>~/Library/Application Support/com.stblassitude.redeep/FreeRDP/server</code>,
+        one file per host and port. To make Redeep forget a certificate, delete its file;
+        Redeep asks again the next time you connect.</li>
+</ul>
+<p>To check whether a newer version of Redeep is available, choose
+<span class="ui">Help &gt; Check for Updates</span>.</p>
+
+<a name="limitations"></a>
+<h2>What Redeep doesn’t do</h2>
+<p>Redeep shows the remote desktop and passes on your mouse, keyboard and text clipboard.
+Remote Desktop can do much more, and Redeep does not support these features:</p>
+<ul>
+    <li><strong>Sound:</strong> no audio from the remote computer, and no microphone.</li>
+    <li><strong>Devices:</strong> no sharing of folders or disks, printers, smart cards,
+        serial ports, cameras or other USB devices with the remote computer.</li>
+    <li><strong>Clipboard beyond text:</strong> files and images cannot be copied between
+        your Mac and the remote computer.</li>
+    <li><strong>Several displays:</strong> the remote desktop always appears in one window, on
+        one display.</li>
+    <li><strong>RemoteApp:</strong> remote programs cannot appear as separate windows of their
+        own; you always see the whole desktop.</li>
+    <li><strong>Video and graphics acceleration:</strong> no H.264 video and no redirected
+        video playback. Fast-moving content, such as video, may play less smoothly and use
+        more network bandwidth.</li>
+    <li><strong>Touch and pen input,</strong> and sharing your location.</li>
+    <li><strong>Connections through a Remote Desktop Gateway,</strong> sign-in with Microsoft
+        Entra ID, and the faster UDP transport. Redeep connects to the host directly, over
+        TCP.</li>
+    <li><strong>Remote Assistance</strong> sessions.</li>
+    <li><strong>Logging on interactively:</strong> Redeep logs on with the username and
+        password saved in the connection. It does not ask for them when they are missing or
+        wrong, and it cannot change an expired password.</li>
+    <li><strong>Reconnecting automatically</strong> after the connection drops: connect again
+        from the Connections window.</li>
+</ul>
+</body>
+</html>
