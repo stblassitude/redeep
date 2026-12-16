@@ -115,6 +115,15 @@ swift build
 swift run
 ```
 
+`swift run` shows the app in English: the translations are compiled only into
+the packaged app. To try them, compile them next to the executable, then
+choose a language for one launch:
+
+```sh
+scripts/compile-translations.sh
+swift run Redeep -AppleLanguages '(de)'
+```
+
 The vendored FreeRDP artifacts (`vendor/`) are **gitignored** — they are built
 by `scripts/build-freerdp.sh`. The script clones the FreeRDP release pinned in
 `FREERDP_VERSION` (Renovate proposes updates), configures it with a
