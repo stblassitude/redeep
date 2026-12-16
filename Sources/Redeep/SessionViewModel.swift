@@ -20,6 +20,10 @@ final class SessionViewModel: ObservableObject {
     @Published var errorMessage: String?
     /// Whether the host supports dynamic framebuffer resizing (resizable mode).
     @Published private(set) var resizeSupported = false
+    /// The desktop size the host actually uses. Starts as the requested size
+    /// and follows the host: it can force a different size at connect time
+    /// or resize the desktop later (on its own or in answer to a request).
+    @Published private(set) var desktopSize: CGSize
 
     /// The underlying session, created by `connect()`. The view reads it to
     /// create the `RDPView` and wire rendering callbacks.
@@ -30,6 +34,16 @@ final class SessionViewModel: ObservableObject {
 
     init(connection: SavedConnection) {
         self.connection = connection
+        self.desktopSize = CGSize(width: connection.desktopWidth, height: connection.desktopHeight)
+    }
+
+    /// Record the desktop size the host reported.
+    func updateDesktopSize(width: UInt32, height: UInt32) {
+        guard width > 0, height > 0 else { return }
+        let size = CGSize(width: CGFloat(width), height: CGFloat(height))
+        if size != desktopSize {
+            desktopSize = size
+        }
     }
 
     /// Begin a connection attempt.
@@ -84,6 +98,11 @@ final class SessionViewModel: ObservableObject {
             phase = .connecting
             isConnected = false
         case .connected:
+            // The host may have picked a different size than the one requested
+            // (no desktop-resize event is sent for that): read the actual size.
+            if let size = session?.desktopSize() {
+                updateDesktopSize(width: size.width, height: size.height)
+            }
             phase = .connected
             isConnected = true
         case .disconnected:

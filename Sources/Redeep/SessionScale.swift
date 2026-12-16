@@ -14,7 +14,8 @@ import SwiftUI
 @MainActor
 final class SessionScaleTarget {
     let window: NSWindow
-    let desktopSize: CGSize
+    /// The desktop size the host uses — follows the host when it resizes.
+    var desktopSize: CGSize
 
     /// Whether the host supports dynamic framebuffer resizing. When true, the
     /// window is in resizable mode and the scale commands do nothing.

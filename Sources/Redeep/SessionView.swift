@@ -86,14 +86,13 @@ private struct SessionContent: View {
         }
     }
 
-    /// The configured desktop size (in points). In scaling mode the framebuffer
-    /// is drawn at this size, scaled to the window; in resizable mode the host
-    /// changes the framebuffer size, which the host reports back.
+    /// The desktop size (in points): the requested size until the host reports
+    /// the size it actually uses, which can differ — the host may force a
+    /// different size at connect time, or resize the desktop later. In scaling
+    /// mode the framebuffer is drawn at this size, scaled to the window; in
+    /// resizable mode the framebuffer follows the window.
     private var desktopSize: CGSize {
-        CGSize(
-            width: CGFloat(request.connection.desktopWidth),
-            height: CGFloat(request.connection.desktopHeight)
-        )
+        viewModel.desktopSize
     }
 
     /// Whether the host supports dynamic framebuffer resizing — when true the
@@ -149,8 +148,10 @@ private struct SessionContent: View {
         session.onFrameUpdated = { [weak view] _ in
             view?.needsDisplay = true
         }
-        session.onDesktopResized = { [weak view] width, height in
+        session.onDesktopResized = { [weak view, weak viewModel] width, height in
             view?.sessionDidResizeDesktop(width: width, height: height)
+            // The window follows the size the host actually uses.
+            viewModel?.updateDesktopSize(width: width, height: height)
         }
         session.onRemoteCursorSet = { [weak view] data, w, h, sx, sy in
             view?.sessionDidSetRemoteCursor(data: data, width: w, height: h, hotspotX: sx, hotspotY: sy)
@@ -211,6 +212,7 @@ private struct WindowConfigurator: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.sessionProvider = sessionProvider
         coordinator.isResizable = isResizable
+        coordinator.desktopSize = desktopSize
         DispatchQueue.main.async {
             guard let window = view.window, !coordinator.didConfigure else { return }
             coordinator.didConfigure = true
@@ -239,7 +241,20 @@ private struct WindowConfigurator: NSViewRepresentable {
         guard let window = nsView.window else { return }
         window.title = title
         Self.applyAspectRatio(window: window, desktopSize: desktopSize, resizable: isResizable())
-        context.coordinator.scaleTarget?.resizeSupported = isResizable()
+        let coordinator = context.coordinator
+        coordinator.scaleTarget?.resizeSupported = isResizable()
+        coordinator.scaleTarget?.desktopSize = desktopSize
+        // The host uses a different desktop size than the window was sized
+        // for (it forced another size at connect, or resized the desktop):
+        // resize the window to match.
+        if coordinator.didConfigure, desktopSize != coordinator.desktopSize {
+            let oldSize = coordinator.desktopSize
+            coordinator.desktopSize = desktopSize
+            let resizable = isResizable()
+            DispatchQueue.main.async {
+                Self.applyDesktopSize(window: window, from: oldSize, to: desktopSize, resizable: resizable)
+            }
+        }
     }
 
     @MainActor
@@ -249,6 +264,8 @@ private struct WindowConfigurator: NSViewRepresentable {
         weak var scaleTarget: SessionScaleTarget?
         var sessionProvider: () -> RDPSession? = { nil }
         var isResizable: () -> Bool = { false }
+        /// The desktop size the window is currently sized for.
+        var desktopSize: CGSize = .zero
         private var resizeObserver: NSObjectProtocol?
         private var resizeWork: DispatchWorkItem?
 
@@ -278,6 +295,9 @@ private struct WindowConfigurator: NSViewRepresentable {
             let content = window.contentLayoutRect.size
             let width = UInt32(max(2, Int(content.width.rounded())))
             let height = UInt32(max(2, Int(content.height.rounded())))
+            // Already at that size — e.g. the window was just resized to the
+            // size the host forced: asking again would only repeat it.
+            guard CGFloat(width) != desktopSize.width || CGFloat(height) != desktopSize.height else { return }
             _ = session.resizeTo(width: width, height: height)
         }
 
@@ -351,6 +371,41 @@ private struct WindowConfigurator: NSViewRepresentable {
             height: contentSize.height + chrome.height
         )
         window.setFrame(frame, display: true)
+    }
+
+    /// Resize the window for a new desktop size the host reported.
+    ///
+    /// Scaling mode: the content area takes the new desktop's aspect ratio at
+    /// the current scale. Resizable mode: the content area takes the desktop
+    /// size at 100% — the framebuffer matches the content area. Either way
+    /// the window is shrunk (keeping the aspect ratio) to fit its screen, and
+    /// keeps its center. A fullscreen window is left alone.
+    static func applyDesktopSize(window: NSWindow, from oldDesktop: CGSize, to desktop: CGSize, resizable: Bool) {
+        guard desktop.width > 0, desktop.height > 0,
+              !window.styleMask.contains(.fullScreen) else { return }
+        let content = window.contentLayoutRect.size
+        var scale: CGFloat = 1
+        if !resizable, oldDesktop.width > 0, content.width > 0 {
+            scale = content.width / oldDesktop.width
+        }
+        let chrome = chromeSize(window)
+        if let screen = window.screen ?? NSScreen.main {
+            let available = NSSize(
+                width: max(screen.visibleFrame.width - chrome.width, 1),
+                height: max(screen.visibleFrame.height - chrome.height, 1)
+            )
+            scale = min(scale, available.width / desktop.width, available.height / desktop.height)
+        }
+        let newContent = CGSize(width: (desktop.width * scale).rounded(), height: (desktop.height * scale).rounded())
+        guard newContent != content else { return }
+        let center = CGPoint(x: window.frame.midX, y: window.frame.midY)
+        let outside = CGSize(width: newContent.width + chrome.width, height: newContent.height + chrome.height)
+        window.setFrame(NSRect(
+            x: center.x - outside.width / 2,
+            y: center.y - outside.height / 2,
+            width: outside.width,
+            height: outside.height
+        ), display: true)
     }
 
     /// The screen the new window will appear on (the one under the cursor,
