@@ -5,13 +5,26 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENDOR="$REPO_ROOT/vendor"
+# The FreeRDP release to build. Renovate proposes updates (see renovate.json).
+# renovate: datasource=github-tags depName=FreeRDP/FreeRDP
+FREERDP_VERSION="3.34.2"
+FREERDP_URL="https://github.com/FreeRDP/FreeRDP.git"
+# FREERDP_SRC points at a FreeRDP checkout of your own, built as it is.
 SRC_DIR="${FREERDP_SRC:-$REPO_ROOT/.freerdp-src}"
 BUILD_DIR="$SRC_DIR/build-mac"
 
-# --- 1. Fetch FreeRDP (shallow clone) ----------------------------------------
+# --- 1. Fetch FreeRDP (shallow clone of the pinned release) ------------------
 if [ ! -d "$SRC_DIR" ]; then
-  echo "==> Cloning FreeRDP into $SRC_DIR"
-  git clone --depth 1 https://github.com/FreeRDP/FreeRDP.git "$SRC_DIR"
+  echo "==> Cloning FreeRDP $FREERDP_VERSION into $SRC_DIR"
+  git clone --depth 1 --branch "$FREERDP_VERSION" "$FREERDP_URL" "$SRC_DIR"
+elif [ -z "${FREERDP_SRC:-}" ]; then
+  # An existing checkout from an earlier run: move it to the pinned release.
+  wanted="$(git -C "$SRC_DIR" rev-parse -q --verify "refs/tags/$FREERDP_VERSION^{commit}" || true)"
+  if [ -z "$wanted" ] || [ "$wanted" != "$(git -C "$SRC_DIR" rev-parse HEAD)" ]; then
+    echo "==> Checking out FreeRDP $FREERDP_VERSION in $SRC_DIR"
+    git -C "$SRC_DIR" fetch --depth 1 "$FREERDP_URL" "refs/tags/$FREERDP_VERSION:refs/tags/$FREERDP_VERSION"
+    git -C "$SRC_DIR" checkout -q --detach "refs/tags/$FREERDP_VERSION"
+  fi
 fi
 
 # --- 2. Configure + build ------------------------------------------------------

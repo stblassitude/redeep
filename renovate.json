@@ -2,5 +2,15 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "FreeRDP release built by scripts/build-freerdp.sh",
+      "managerFilePatterns": ["/^scripts/build-freerdp\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nFREERDP_VERSION=\"(?<currentValue>[^\"]+)\""
+      ]
+    }
   ]
 }
