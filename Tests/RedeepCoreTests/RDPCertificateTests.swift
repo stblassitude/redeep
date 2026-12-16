@@ -71,6 +71,42 @@ final class RDPCertificateTests: XCTestCase {
         wait(for: [done], timeout: 2)
     }
 
+    func testTrustOnceIsRememberedForTheSession() {
+        let session = RDPSession()
+        var asked = 0
+        session.onCertificateVerify = { _, reply in
+            asked += 1
+            reply(.trustOnce)
+        }
+        let done = expectation(description: "decisions")
+        DispatchQueue.global().async {
+            XCTAssertEqual(session.requestCertificateDecision(self.info()), .trustOnce)
+            XCTAssertEqual(session.requestCertificateDecision(self.info()), .trustOnce)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 2)
+        XCTAssertEqual(asked, 1)
+    }
+
+    func testOtherCertificateIsAskedAgain() {
+        let session = RDPSession()
+        var asked = 0
+        session.onCertificateVerify = { _, reply in
+            asked += 1
+            reply(.trustOnce)
+        }
+        var other = info()
+        other.fingerprint = "cc:dd"
+        let done = expectation(description: "decisions")
+        DispatchQueue.global().async {
+            _ = session.requestCertificateDecision(self.info())
+            _ = session.requestCertificateDecision(other)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 2)
+        XCTAssertEqual(asked, 2)
+    }
+
     func testPromptAfterStopRejectsAtOnce() {
         let session = RDPSession()
         session.onCertificateVerify = { _, _ in XCTFail("must not ask after stop") }

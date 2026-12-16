@@ -19,6 +19,19 @@ public final class RDPSession: @unchecked Sendable {
     private var stopRequested = false
     /// The certificate prompt the session thread is waiting on, if any.
     private var pendingCertificatePrompt: CertificatePrompt?
+    /// Certificates the user trusted for this session only ("Trust Once").
+    /// FreeRDP may check the certificate again within one connection — it
+    /// reconnects when the server drops the handshake while the prompt is open
+    /// — and, in FreeRDP 3.34.0–3.34.2, forgets that the certificate was
+    /// already accepted. A repeat check of the same certificate is answered
+    /// here instead of asking the user again.
+    private var trustedOnce: Set<TrustedCertificate> = []
+
+    private struct TrustedCertificate: Hashable {
+        let host: String
+        let port: UInt16
+        let fingerprint: String
+    }
 
     // MARK: - Public callbacks (set by the app)
 
@@ -155,11 +168,16 @@ public final class RDPSession: @unchecked Sendable {
     /// Ask the app about a certificate and wait for the answer. Called on the
     /// session thread by the certificate callback.
     func requestCertificateDecision(_ info: RDPCertificateInfo) -> RDPCertificateDecision {
+        let key = TrustedCertificate(host: info.host, port: info.port, fingerprint: info.fingerprint)
         let prompt = CertificatePrompt()
         lock.lock()
         guard !stopRequested else {
             lock.unlock()
             return .reject
+        }
+        if !info.fingerprint.isEmpty, trustedOnce.contains(key) {
+            lock.unlock()
+            return .trustOnce
         }
         pendingCertificatePrompt = prompt
         lock.unlock()
@@ -176,6 +194,9 @@ public final class RDPSession: @unchecked Sendable {
         lock.lock()
         if pendingCertificatePrompt === prompt {
             pendingCertificatePrompt = nil
+        }
+        if decision == .trustOnce {
+            trustedOnce.insert(key)
         }
         lock.unlock()
         return decision
