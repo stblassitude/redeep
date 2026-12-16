@@ -20,6 +20,7 @@ struct ConnectionFormView: View {
     @State private var desktopWidth: String
     @State private var desktopHeight: String
     @State private var acceptAllCerts: Bool
+    @State private var adminSession: Bool
 
     @State private var errorMessage: String?
 
@@ -38,6 +39,7 @@ struct ConnectionFormView: View {
         _desktopWidth = State(initialValue: String(initial.desktopWidth))
         _desktopHeight = State(initialValue: String(initial.desktopHeight))
         _acceptAllCerts = State(initialValue: initial.acceptAllCertificates)
+        _adminSession = State(initialValue: initial.adminSession)
     }
 
     var body: some View {
@@ -79,6 +81,9 @@ struct ConnectionFormView: View {
                     }
                     Toggle("Accept server certificates", isOn: $acceptAllCerts)
                         .toggleStyle(.checkbox)
+                    Toggle("Connect to admin session (/admin)", isOn: $adminSession)
+                        .toggleStyle(.checkbox)
+                        .help("Requests the console session, like mstsc /admin. On Windows Server 2008 and later this is an administrative session that needs no RDS licence, not the physical console.")
                 }
             }
 
@@ -131,7 +136,8 @@ struct ConnectionFormView: View {
             domain: domain,
             desktopWidth: widthValue,
             desktopHeight: heightValue,
-            acceptAllCertificates: acceptAllCerts
+            acceptAllCertificates: acceptAllCerts,
+            adminSession: adminSession
         )
         onSave(connection)
     }

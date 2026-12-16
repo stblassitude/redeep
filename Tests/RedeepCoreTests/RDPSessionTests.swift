@@ -14,6 +14,7 @@ final class RDPConnectionConfigTests: XCTestCase {
         XCTAssertTrue(config.softwareGdi)
         XCTAssertTrue(config.acceptAllCertificates)
         XCTAssertFalse(config.fullscreen)
+        XCTAssertFalse(config.adminSession)
     }
 
     func testSafeForLoggingRedactsPassword() {

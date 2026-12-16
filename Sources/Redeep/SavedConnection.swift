@@ -17,6 +17,7 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
     var desktopWidth: Int
     var desktopHeight: Int
     var acceptAllCertificates: Bool
+    var adminSession: Bool
 
     init(
         id: UUID = UUID(),
@@ -28,7 +29,8 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         domain: String = "",
         desktopWidth: Int = 1280,
         desktopHeight: Int = 800,
-        acceptAllCertificates: Bool = true
+        acceptAllCertificates: Bool = true,
+        adminSession: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -40,10 +42,11 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         self.desktopWidth = desktopWidth
         self.desktopHeight = desktopHeight
         self.acceptAllCertificates = acceptAllCertificates
+        self.adminSession = adminSession
     }
 
-    // Custom decoding: the `name` field was added after the first connections
-    // were saved — older entries must keep loading with an empty name.
+    // Custom decoding: `name` and `adminSession` were added after the first
+    // connections were saved — older entries must keep loading with defaults.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -56,10 +59,11 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         desktopWidth = try container.decode(Int.self, forKey: .desktopWidth)
         desktopHeight = try container.decode(Int.self, forKey: .desktopHeight)
         acceptAllCertificates = try container.decode(Bool.self, forKey: .acceptAllCertificates)
+        adminSession = try container.decodeIfPresent(Bool.self, forKey: .adminSession) ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, hostname, port, username, password, domain, desktopWidth, desktopHeight, acceptAllCertificates
+        case id, name, hostname, port, username, password, domain, desktopWidth, desktopHeight, acceptAllCertificates, adminSession
     }
 
     /// The runtime configuration used to start a session.
@@ -72,7 +76,8 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
             domain: domain,
             desktopWidth: UInt32(clamping: desktopWidth),
             desktopHeight: UInt32(clamping: desktopHeight),
-            acceptAllCertificates: acceptAllCertificates
+            acceptAllCertificates: acceptAllCertificates,
+            adminSession: adminSession
         )
     }
 

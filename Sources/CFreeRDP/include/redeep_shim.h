@@ -35,6 +35,7 @@ typedef struct {
     bool        software_gdi;   /**< use software GDI rendering (default true) */
     bool        accept_all_certificates; /**< accept any server certificate */
     bool        fullscreen;     /**< fullscreen mode */
+    bool        admin_session;  /**< request the console/admin session (mstsc /admin) */
 } redeep_config_t;
 
 /* ------------------------------------------------------------------ */

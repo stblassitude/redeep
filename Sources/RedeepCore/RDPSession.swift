@@ -73,7 +73,8 @@ public final class RDPSession: @unchecked Sendable {
             grab_mouse: config.grabMouse,
             software_gdi: config.softwareGdi,
             accept_all_certificates: config.acceptAllCertificates,
-            fullscreen: config.fullscreen
+            fullscreen: config.fullscreen,
+            admin_session: config.adminSession
         )
 
         let created = redeep_session_create(&cConfig)

@@ -31,6 +31,8 @@ public struct RDPConnectionConfig: Sendable, Equatable {
     public var acceptAllCertificates: Bool
     /// Present in fullscreen mode.
     public var fullscreen: Bool
+    /// Request the console/admin session (`mstsc /admin`).
+    public var adminSession: Bool
 
     public init(
         hostname: String,
@@ -45,7 +47,8 @@ public struct RDPConnectionConfig: Sendable, Equatable {
         grabMouse: Bool = true,
         softwareGdi: Bool = true,
         acceptAllCertificates: Bool = true,
-        fullscreen: Bool = false
+        fullscreen: Bool = false,
+        adminSession: Bool = false
     ) {
         self.hostname = hostname
         self.port = port
@@ -60,6 +63,7 @@ public struct RDPConnectionConfig: Sendable, Equatable {
         self.softwareGdi = softwareGdi
         self.acceptAllCertificates = acceptAllCertificates
         self.fullscreen = fullscreen
+        self.adminSession = adminSession
     }
 
     /// A copy with the password cleared — used for logging/diagnostics.

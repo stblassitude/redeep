@@ -1020,6 +1020,15 @@ redeep_session_t* redeep_session_create(const redeep_config_t* config)
             goto fail;
     }
 
+    /* Request session ID 0 in the cluster data (mstsc /admin). Since Server
+       2008 this yields an administrative session exempt from RDS licensing,
+       not the physical console. */
+    if (config->admin_session)
+    {
+        if (!freerdp_settings_set_bool(settings, FreeRDP_ConsoleSession, TRUE))
+            goto fail;
+    }
+
     /* Clipboard redirection: the cliprdr channel is linked and enabled by
        default. The Swift side owns the pasteboard; the shim advertises the
        local text and delivers the host's clipboard text back to the app. */
