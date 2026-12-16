@@ -4,11 +4,12 @@ import RedeepCore
 /// The connection form: name, hostname, port, credentials, display options.
 ///
 /// Used in the add/edit sheet of the Connections window. Produces a
-/// `SavedConnection` on save — the caller decides whether to add or update.
+/// `SavedConnection` and its password on save — the caller decides whether
+/// to add or update, and stores the password in the keychain.
 struct ConnectionFormView: View {
     /// The connection to edit, or an empty one for a new entry.
     let initial: SavedConnection
-    let onSave: (SavedConnection) -> Void
+    let onSave: (SavedConnection, String) -> Void
     let onCancel: () -> Void
 
     @State private var name: String
@@ -26,7 +27,12 @@ struct ConnectionFormView: View {
 
     @FocusState private var hostnameFocused: Bool
 
-    init(initial: SavedConnection, onSave: @escaping (SavedConnection) -> Void, onCancel: @escaping () -> Void) {
+    init(
+        initial: SavedConnection,
+        initialPassword: String = "",
+        onSave: @escaping (SavedConnection, String) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
         self.initial = initial
         self.onSave = onSave
         self.onCancel = onCancel
@@ -34,7 +40,7 @@ struct ConnectionFormView: View {
         _hostname = State(initialValue: initial.hostname)
         _port = State(initialValue: String(initial.port))
         _username = State(initialValue: initial.username)
-        _password = State(initialValue: initial.password)
+        _password = State(initialValue: initialPassword)
         _domain = State(initialValue: initial.domain)
         _desktopWidth = State(initialValue: String(initial.desktopWidth))
         _desktopHeight = State(initialValue: String(initial.desktopHeight))
@@ -132,14 +138,13 @@ struct ConnectionFormView: View {
             hostname: trimmedHostname,
             port: portValue,
             username: username,
-            password: password,
             domain: domain,
             desktopWidth: widthValue,
             desktopHeight: heightValue,
             acceptAllCertificates: acceptAllCerts,
             adminSession: adminSession
         )
-        onSave(connection)
+        onSave(connection, password)
     }
 
     private func clampedInt(_ value: String, defaultValue: Int, minimum: Int, maximum: Int) -> Int {

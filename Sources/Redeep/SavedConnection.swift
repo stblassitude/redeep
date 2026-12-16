@@ -4,7 +4,9 @@ import RedeepCore
 /// A user-configured connection, persisted in the app's preferences.
 ///
 /// This is the app-level counterpart of `RDPConnectionConfig` (the runtime
-/// configuration used to start a session). It carries no session state.
+/// configuration used to start a session). It carries no session state, and
+/// no password: that is kept in the keychain (see `PasswordStore`), so it is
+/// never written to the preferences or to saved window state.
 struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
     var id: UUID
     /// Optional friendly name. When left empty, the hostname is used instead.
@@ -12,7 +14,6 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
     var hostname: String
     var port: Int
     var username: String
-    var password: String
     var domain: String
     var desktopWidth: Int
     var desktopHeight: Int
@@ -25,7 +26,6 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         hostname: String,
         port: Int = 3389,
         username: String = "",
-        password: String = "",
         domain: String = "",
         desktopWidth: Int = 1280,
         desktopHeight: Int = 800,
@@ -37,7 +37,6 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         self.hostname = hostname
         self.port = port
         self.username = username
-        self.password = password
         self.domain = domain
         self.desktopWidth = desktopWidth
         self.desktopHeight = desktopHeight
@@ -47,6 +46,8 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
 
     // Custom decoding: `name` and `adminSession` were added after the first
     // connections were saved — older entries must keep loading with defaults.
+    // Older entries also have a `password`: it is ignored here, and moved to
+    // the keychain by `ConnectionsStore`.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -54,7 +55,6 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         hostname = try container.decode(String.self, forKey: .hostname)
         port = try container.decode(Int.self, forKey: .port)
         username = try container.decode(String.self, forKey: .username)
-        password = try container.decode(String.self, forKey: .password)
         domain = try container.decode(String.self, forKey: .domain)
         desktopWidth = try container.decode(Int.self, forKey: .desktopWidth)
         desktopHeight = try container.decode(Int.self, forKey: .desktopHeight)
@@ -63,11 +63,12 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, hostname, port, username, password, domain, desktopWidth, desktopHeight, acceptAllCertificates, adminSession
+        case id, name, hostname, port, username, domain, desktopWidth, desktopHeight, acceptAllCertificates, adminSession
     }
 
-    /// The runtime configuration used to start a session.
-    var config: RDPConnectionConfig {
+    /// The runtime configuration used to start a session, with the password
+    /// from the keychain and FreeRDP's data in the app's own folder.
+    func config(password: String) -> RDPConnectionConfig {
         RDPConnectionConfig(
             hostname: hostname,
             port: UInt16(clamping: port),
@@ -77,7 +78,8 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
             desktopWidth: UInt32(clamping: desktopWidth),
             desktopHeight: UInt32(clamping: desktopHeight),
             acceptAllCertificates: acceptAllCertificates,
-            adminSession: adminSession
+            adminSession: adminSession,
+            configPath: AppPaths.freeRDPDirectory?.path
         )
     }
 

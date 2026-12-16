@@ -80,6 +80,7 @@ public final class RDPSession: @unchecked Sendable {
         let cUsername = config.username.isEmpty ? nil : config.username.withCString { strdup($0) }
         let cPassword = config.password.isEmpty ? nil : config.password.withCString { strdup($0) }
         let cDomain = config.domain.isEmpty ? nil : config.domain.withCString { strdup($0) }
+        let cConfigPath = config.configPath.map { $0.withCString { strdup($0) } } ?? nil
 
         var cConfig = redeep_config_t(
             hostname: cHostname,
@@ -95,7 +96,8 @@ public final class RDPSession: @unchecked Sendable {
             software_gdi: config.softwareGdi,
             accept_all_certificates: config.acceptAllCertificates,
             fullscreen: config.fullscreen,
-            admin_session: config.adminSession
+            admin_session: config.adminSession,
+            config_path: cConfigPath
         )
 
         let created = redeep_session_create(&cConfig)
@@ -103,6 +105,7 @@ public final class RDPSession: @unchecked Sendable {
         if let cUsername { free(cUsername) }
         if let cPassword { free(cPassword) }
         if let cDomain { free(cDomain) }
+        if let cConfigPath { free(cConfigPath) }
 
         guard let created else {
             onStateChange?(.failed)

@@ -9,6 +9,11 @@ struct ConnectionsView: View {
     @State private var selection: UUID?
     @State private var isAdding = false
     @State private var editingConnection: SavedConnection?
+    /// The stored password of `editingConnection`, read from the keychain
+    /// once when the edit sheet opens.
+    @State private var editingPassword = ""
+    /// Set when the keychain refused a password.
+    @State private var keychainError: String?
     @State private var pendingDelete: SavedConnection?
     @State private var showDeleteAlert = false
     @State private var lastTap: (id: UUID, date: Date)?
@@ -41,16 +46,25 @@ struct ConnectionsView: View {
         .sheet(isPresented: $isAdding) {
             ConnectionFormView(
                 initial: SavedConnection(hostname: ""),
-                onSave: { save($0, isEdit: false) },
+                onSave: { save($0, password: $1, isEdit: false) },
                 onCancel: { isAdding = false }
             )
         }
         .sheet(item: $editingConnection) { connection in
             ConnectionFormView(
                 initial: connection,
-                onSave: { save($0, isEdit: true) },
+                initialPassword: editingPassword,
+                onSave: { save($0, password: $1, isEdit: true) },
                 onCancel: { editingConnection = nil }
             )
+        }
+        .alert(
+            "Password not saved",
+            isPresented: Binding(get: { keychainError != nil }, set: { if !$0 { keychainError = nil } })
+        ) {
+            Button("OK") { keychainError = nil }
+        } message: {
+            Text(keychainError ?? "")
         }
         .alert("Delete connection?", isPresented: $showDeleteAlert) {
             Button("Delete", role: .destructive) {
@@ -170,6 +184,7 @@ struct ConnectionsView: View {
                 .disabled(selected.hostname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                 Button("Edit") {
+                    editingPassword = PasswordStore.password(for: selected.id) ?? ""
                     editingConnection = selected
                 }
                 .buttonStyle(.bordered)
@@ -218,12 +233,17 @@ struct ConnectionsView: View {
         openWindow(id: "session", value: SessionRequest(connection: connection))
     }
 
-    private func save(_ connection: SavedConnection, isEdit: Bool) {
-        if isEdit {
-            store.update(connection)
-        } else {
-            store.add(connection)
+    private func save(_ connection: SavedConnection, password: String, isEdit: Bool) {
+        do {
+            if isEdit {
+                try store.update(connection, password: password)
+            } else {
+                try store.add(connection, password: password)
+            }
+        } catch {
+            keychainError = error.localizedDescription
         }
+        editingPassword = ""
         isAdding = false
         editingConnection = nil
         selection = connection.id

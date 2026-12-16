@@ -151,7 +151,8 @@ final class SessionViewModel: ObservableObject {
         }
         bridge.start()
 
-        session.start(config: connection.config)
+        let password = PasswordStore.password(for: connection.id) ?? ""
+        session.start(config: connection.config(password: password))
     }
 
     /// Answer the pending certificate prompt and let the connection continue.

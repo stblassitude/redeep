@@ -942,6 +942,8 @@ redeep_session_t* redeep_session_create(const redeep_config_t* config)
 
     redeep_session_t* session = (redeep_session_t*)context;
     session->config = *config;
+    /* Only valid during this call (the caller frees it): used below, never kept. */
+    session->config.config_path = nullptr;
     session->username_copy = dup_str(config->username);
     session->password_copy = dup_str(config->password);
     session->domain_copy = dup_str(config->domain);
@@ -981,6 +983,12 @@ redeep_session_t* redeep_session_create(const redeep_config_t* config)
     uint32_t width = config->desktop_width >= 64 ? config->desktop_width : 1280;
     uint32_t height = config->desktop_height >= 64 ? config->desktop_height : 800;
     uint32_t depth = config->color_depth ? config->color_depth : 32;
+
+    /* Where FreeRDP keeps its data: server/ and certs/ (certificate store) and
+       licenses/. Read at connect time, so setting it here covers all three. */
+    if (config->config_path &&
+        !freerdp_settings_set_string(settings, FreeRDP_ConfigPath, config->config_path))
+        goto fail;
 
     if (!freerdp_settings_set_string(settings, FreeRDP_ServerHostname, config->hostname))
         goto fail;

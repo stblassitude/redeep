@@ -33,6 +33,9 @@ public struct RDPConnectionConfig: Sendable, Equatable {
     public var fullscreen: Bool
     /// Request the console/admin session (`mstsc /admin`).
     public var adminSession: Bool
+    /// Directory for FreeRDP's data: stored server certificates and licenses.
+    /// nil uses FreeRDP's default (~/.config/freerdp).
+    public var configPath: String?
 
     public init(
         hostname: String,
@@ -48,7 +51,8 @@ public struct RDPConnectionConfig: Sendable, Equatable {
         softwareGdi: Bool = true,
         acceptAllCertificates: Bool = false,
         fullscreen: Bool = false,
-        adminSession: Bool = false
+        adminSession: Bool = false,
+        configPath: String? = nil
     ) {
         self.hostname = hostname
         self.port = port
@@ -64,6 +68,7 @@ public struct RDPConnectionConfig: Sendable, Equatable {
         self.acceptAllCertificates = acceptAllCertificates
         self.fullscreen = fullscreen
         self.adminSession = adminSession
+        self.configPath = configPath
     }
 
     /// A copy with the password cleared — used for logging/diagnostics.

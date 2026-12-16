@@ -36,6 +36,8 @@ typedef struct {
     bool        accept_all_certificates; /**< accept any server certificate */
     bool        fullscreen;     /**< fullscreen mode */
     bool        admin_session;  /**< request the console/admin session (mstsc /admin) */
+    const char* config_path;    /**< FreeRDP data directory: stored certificates, licenses
+                                     (NULL = FreeRDP's default, ~/.config/freerdp) */
 } redeep_config_t;
 
 /* ------------------------------------------------------------------ */
