@@ -2,7 +2,10 @@ import SwiftUI
 import AppKit
 import RedeepCore
 
-/// The session window: the RDP framebuffer, sized to the desktop.
+/// The session window. While the connection is being set up it is a small
+/// status panel (progress, errors, Cancel); once the host is connected and the
+/// desktop size is known, it turns into the session window showing the RDP
+/// framebuffer, sized to the desktop.
 struct SessionView: View {
     @Environment(\.dismissWindow) private var dismissWindow
 
@@ -25,6 +28,9 @@ private struct SessionContent: View {
     @EnvironmentObject private var scaleController: SessionScaleController
     @StateObject private var viewModel: SessionViewModel
     @State private var rdpView: RDPView?
+    /// Set once the host has connected: from then on the window shows the
+    /// session (also when the connection is lost later), never the panel again.
+    @State private var sessionShown = false
 
     init(request: SessionRequest, dismissWindow: DismissWindowAction) {
         self.request = request
@@ -33,23 +39,17 @@ private struct SessionContent: View {
     }
 
     var body: some View {
-        ZStack {
-            if let rdpView {
-                // The RDPView owns the framebuffer rendering.
-                FlippedRDPView(rdpView: rdpView)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-
-            if !viewModel.isConnected {
-                overlay
+        Group {
+            if sessionShown {
+                sessionBody
+            } else {
+                statusPanel
             }
         }
-        .background(Color.black)
-        .frame(minWidth: 320, minHeight: 320 * desktopSize.height / desktopSize.width)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(WindowConfigurator(
             title: request.connection.displayName,
             desktopSize: desktopSize,
+            sessionShown: sessionShown,
             isResizable: isResizable,
             sessionProvider: { [viewModel] in viewModel.session },
             scaleController: scaleController
@@ -61,6 +61,7 @@ private struct SessionContent: View {
             // set in the same synchronous block, so .onChange may not fire.
             // Wire the view up here — .onChange only covers later transitions.
             if viewModel.isConnected, let rdpView {
+                sessionShown = true
                 rdpView.sessionDidConnect()
                 DispatchQueue.main.async { self.makeFirstResponder(rdpView) }
             }
@@ -72,6 +73,7 @@ private struct SessionContent: View {
         .onChange(of: viewModel.isConnected) { _, connected in
             guard let rdpView else { return }
             if connected {
+                sessionShown = true
                 rdpView.sessionDidConnect()
                 DispatchQueue.main.async { self.makeFirstResponder(rdpView) }
             } else {
@@ -102,37 +104,95 @@ private struct SessionContent: View {
         { [viewModel] in viewModel.resizeSupported }
     }
 
-    /// The initial content size: the desktop at 1:1, scaled down to fit the
-    /// screen the window will appear on. This is the content area — the outside
-    /// size is the content size plus the window chrome (see applyInitialSize).
-    private var fitSize: CGSize {
-        WindowConfigurator.initialContentSize(desktopSize)
-    }
+    private var isFailed: Bool { viewModel.phase == .failed }
 
-    // MARK: - Overlay
+    // MARK: - Status panel
 
-    private var overlay: some View {
-        VStack(spacing: 16) {
-            if viewModel.phase == .failed {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 44))
-                    .foregroundStyle(.red)
+    /// Shown while the connection is set up: what is happening, the error if
+    /// it failed, and a button that cancels the attempt or closes the window.
+    /// Fixed size — the scene's `.contentSize` resizability keeps the window
+    /// from being resized while it shows the panel.
+    private var statusPanel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                Group {
+                    if isFailed {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 24))
+                            .foregroundStyle(.orange)
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+                .frame(width: 28, height: 28)
 
-                Text(viewModel.errorMessage ?? "Connection failed.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            } else {
-                ProgressView()
-                    .controlSize(.large)
-                Text("Connecting…")
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isFailed ? "Connection failed" : viewModel.statusText)
+                        .font(.headline)
+                    Text(verbatim: "\(request.connection.hostname):\(request.connection.port)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if isFailed {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(viewModel.errorMessage ?? "Connection failed.")
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let detail = viewModel.errorDetail {
+                        Text(verbatim: detail)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+
+            HStack {
+                Spacer()
+                if isFailed {
+                    Button("Close") { dismissWindow() }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Cancel") { dismissWindow() }
+                        .keyboardShortcut(.cancelAction)
+                }
             }
         }
-        // The overlay keeps the fit size so SwiftUI opens the window at the
-        // fit size before the RDPView is inserted. The window is re-sized
-        // precisely (with the actual chrome added) by WindowConfigurator.
-        .frame(width: fitSize.width, height: fitSize.height)
+        .padding(20)
+        .frame(width: 380)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Session
+
+    /// The framebuffer, plus the error when the connection is lost later.
+    private var sessionBody: some View {
+        ZStack {
+            if let rdpView {
+                // The RDPView owns the framebuffer rendering.
+                FlippedRDPView(rdpView: rdpView)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            if isFailed {
+                VStack(spacing: 16) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: 44))
+                        .foregroundStyle(.red)
+
+                    Text(viewModel.errorMessage ?? "Connection failed.")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                }
+            }
+        }
+        .background(Color.black)
+        .frame(minWidth: 320, minHeight: 320 * desktopSize.height / desktopSize.width)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Setup
@@ -181,20 +241,24 @@ private struct FlippedRDPView: NSViewRepresentable {
     func updateNSView(_ nsView: RDPView, context: Context) {}
 }
 
-/// Applies the session window's title, aspect ratio and initial size.
+/// Applies the session window's title, aspect ratio and size.
 ///
 /// The hosting window is not attached to the view yet when `makeNSView` runs,
 /// so these are applied once the view is in the hierarchy (the same deferred-
-/// dispatch pattern as `makeFirstResponder`). The initial size is applied
-/// once — the window stays user-resizable afterwards.
+/// dispatch pattern as `makeFirstResponder`). While the window shows the
+/// status panel, SwiftUI sizes it to the panel. When the session is shown,
+/// the window is sized once to the desktop the host uses, and stays
+/// user-resizable afterwards.
 ///
 /// The sizing works in terms of the CONTENT area, never the outside frame:
 /// the scaled framebuffer size (the content area) is constrained to the
 /// desktop's aspect ratio, and the window chrome is added to it to get the
-/// outside size — see `applyInitialSize`.
+/// outside size — see `applySessionSize`.
 private struct WindowConfigurator: NSViewRepresentable {
     let title: String
     let desktopSize: CGSize
+    /// Whether the window shows the session (rather than the status panel).
+    let sessionShown: Bool
     /// Whether the host supports dynamic framebuffer resizing (resizable mode).
     let isResizable: () -> Bool
     /// Supplies the current session (may be nil before it is created).
@@ -207,30 +271,19 @@ private struct WindowConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         let title = self.title
-        let desktopSize = self.desktopSize
-        let scaleController = self.scaleController
         let coordinator = context.coordinator
         coordinator.sessionProvider = sessionProvider
         coordinator.isResizable = isResizable
-        coordinator.desktopSize = desktopSize
         DispatchQueue.main.async {
             guard let window = view.window, !coordinator.didConfigure else { return }
             coordinator.didConfigure = true
             coordinator.window = window
             window.title = title
-            // The window-scaling commands (reset/increase/decrease) target
-            // this window through the app-level controller.
-            let target = SessionScaleTarget(window: window, desktopSize: desktopSize)
-            target.resizeSupported = coordinator.isResizable()
-            scaleController.register(window: window, target: target)
-            coordinator.scaleTarget = target
+            // The status panel opens centered on the screen (SwiftUI may
+            // otherwise place it where a previous window was).
+            window.center()
             // Forward window resizes to the host in resizable mode.
             coordinator.observeWindowResize(window)
-            Self.applyAspectRatio(window: window, desktopSize: desktopSize, resizable: coordinator.isResizable())
-            // Open at 1:1 (desktop size), scaled down to fit the screen it will
-            // appear on. Applied once, after the window exists — this overrides
-            // the stale window frame SwiftUI restores from the plist.
-            Self.applyInitialSize(window: window, desktopSize: desktopSize)
         }
         return view
     }
@@ -240,14 +293,36 @@ private struct WindowConfigurator: NSViewRepresentable {
         // ratio and the scale target's resize flag survive SwiftUI's re-layouts.
         guard let window = nsView.window else { return }
         window.title = title
-        Self.applyAspectRatio(window: window, desktopSize: desktopSize, resizable: isResizable())
         let coordinator = context.coordinator
+        guard sessionShown else {
+            // The status panel: free of any aspect ratio, sized by SwiftUI.
+            window.contentAspectRatio = .zero
+            return
+        }
+        Self.applyAspectRatio(window: window, desktopSize: desktopSize, resizable: isResizable())
+
+        // First pass showing the session: size the window to the desktop the
+        // host uses (known now, the host has connected) and hook it up to the
+        // window-scaling commands.
+        guard coordinator.sessionSized else {
+            coordinator.sessionSized = true
+            coordinator.desktopSize = desktopSize
+            let target = SessionScaleTarget(window: window, desktopSize: desktopSize)
+            target.resizeSupported = isResizable()
+            scaleController.register(window: window, target: target)
+            coordinator.scaleTarget = target
+            let desktopSize = self.desktopSize
+            DispatchQueue.main.async {
+                Self.applySessionSize(window: window, desktopSize: desktopSize)
+            }
+            return
+        }
+
         coordinator.scaleTarget?.resizeSupported = isResizable()
         coordinator.scaleTarget?.desktopSize = desktopSize
         // The host uses a different desktop size than the window was sized
-        // for (it forced another size at connect, or resized the desktop):
-        // resize the window to match.
-        if coordinator.didConfigure, desktopSize != coordinator.desktopSize {
+        // for (it resized the desktop later): resize the window to match.
+        if desktopSize != coordinator.desktopSize {
             let oldSize = coordinator.desktopSize
             coordinator.desktopSize = desktopSize
             let resizable = isResizable()
@@ -260,6 +335,8 @@ private struct WindowConfigurator: NSViewRepresentable {
     @MainActor
     final class Coordinator {
         var didConfigure = false
+        /// Whether the window has been sized for the session yet.
+        var sessionSized = false
         weak var window: NSWindow?
         weak var scaleTarget: SessionScaleTarget?
         var sessionProvider: () -> RDPSession? = { nil }
@@ -291,7 +368,7 @@ private struct WindowConfigurator: NSViewRepresentable {
         }
 
         private func sendResizeRequest() {
-            guard let window = self.window, self.isResizable(), let session = self.sessionProvider() else { return }
+            guard sessionSized, let window = self.window, self.isResizable(), let session = self.sessionProvider() else { return }
             let content = window.contentLayoutRect.size
             let width = UInt32(max(2, Int(content.width.rounded())))
             let height = UInt32(max(2, Int(content.height.rounded())))
@@ -330,9 +407,9 @@ private struct WindowConfigurator: NSViewRepresentable {
     /// The initial content size: the desktop at 1:1, or scaled down to fit
     /// the visible frame of the screen the window will appear on. The content
     /// area is the scaled framebuffer — the window chrome is added to it to
-    /// get the outside size (see `applyInitialSize`).
+    /// get the outside size (see `applySessionSize`).
     static func initialContentSize(_ desktop: CGSize, window: NSWindow? = nil) -> CGSize {
-        guard let screen = screenUnderMouse() ?? NSScreen.main else { return desktop }
+        guard let screen = window?.screen ?? screenUnderMouse() ?? NSScreen.main else { return desktop }
         // Subtract the window chrome (title bar + borders) from the space the
         // window can occupy, so the outside size still fits the screen.
         let chrome = window.map(chromeSize) ?? fallbackChrome
@@ -358,18 +435,23 @@ private struct WindowConfigurator: NSViewRepresentable {
     /// A SwiftUI window's title bar is ~32 points.
     static var fallbackChrome: NSSize { NSSize(width: 0, height: 32) }
 
-    /// Apply the initial window size: the scaled framebuffer size (the content
-    /// area) plus the window chrome — the outside frame is the content size
-    /// plus chrome, so the window fits the screen it will appear on.
-    static func applyInitialSize(window: NSWindow, desktopSize: CGSize) {
+    /// Turn the status panel into the session window: the content area takes
+    /// the desktop size at 1:1, scaled down to fit the screen. The window
+    /// grows around the panel's center, kept inside the screen's visible frame.
+    static func applySessionSize(window: NSWindow, desktopSize: CGSize) {
         let contentSize = initialContentSize(desktopSize, window: window)
         let chrome = chromeSize(window)
-        let frame = NSRect(
-            x: window.frame.origin.x,
-            y: window.frame.origin.y,
-            width: contentSize.width + chrome.width,
-            height: contentSize.height + chrome.height
+        let size = CGSize(width: contentSize.width + chrome.width, height: contentSize.height + chrome.height)
+        var frame = NSRect(
+            x: window.frame.midX - size.width / 2,
+            y: window.frame.midY - size.height / 2,
+            width: size.width,
+            height: size.height
         )
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+            frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
+            frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
+        }
         window.setFrame(frame, display: true)
     }
 

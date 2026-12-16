@@ -92,6 +92,16 @@ typedef struct {
 
     /* Clipboard: the server cleared its clipboard (an empty format list). */
     void (*on_clipboard_cleared)(void* ctx);
+
+    /* The connection attempt failed. Called before the FAILED state change.
+       code: FreeRDP's last error (freerdp_get_last_error, class << 16 | type).
+       timed_out: the TCP connect ran into its timeout — FreeRDP reports a
+       timeout and a refused or unreachable host with the same code, so the
+       shim tells them apart by how long the attempt took.
+       timeout_ms: the TCP connect timeout in effect.
+       name, description: FreeRDP's name and text for the code (may be NULL). */
+    void (*on_connect_error)(void* ctx, uint32_t code, bool timed_out, uint32_t timeout_ms,
+                             const char* name, const char* description);
 } redeep_callbacks_t;
 
 /* ------------------------------------------------------------------ */

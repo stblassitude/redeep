@@ -58,7 +58,12 @@ struct RedeepApp: App {
             SessionView(request: request.wrappedValue)
                 .environmentObject(scaleController)
         }
-        .windowResizability(.contentMinSize)
+        // Follows the content: the status panel is fixed-size, the session
+        // view has a minimum size and no maximum.
+        .windowResizability(.contentSize)
+        // The window opens as the status panel, centered on the screen; the
+        // session window later grows around that center.
+        .defaultWindowPlacement { _, _ in WindowPlacement(.center) }
     }
 }
 

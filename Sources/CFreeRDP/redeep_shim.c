@@ -30,6 +30,7 @@
 #include <winpr/platform.h>
 #include <winpr/input.h>
 #include <winpr/assert.h>
+#include <winpr/sysinfo.h>
 
 #define TAG FREERDP_TAG("Redeep")
 
@@ -108,6 +109,31 @@ static void notify_state(redeep_session_t* session, int32_t state)
 {
     if (session && session->callbacks.on_state_change && session->callback_ctx)
         session->callbacks.on_state_change(session->callback_ctx, state);
+}
+
+/* Report why freerdp_connect failed. elapsed_ms is how long the attempt took. */
+static void notify_connect_error(redeep_session_t* session, UINT64 elapsed_ms)
+{
+    if (!session || !session->callbacks.on_connect_error || !session->callback_ctx)
+        return;
+
+    rdpContext* context = &session->context.context;
+    const UINT32 code = freerdp_get_last_error(context);
+    const UINT32 timeout_ms =
+        context->settings ? freerdp_settings_get_uint32(context->settings, FreeRDP_TcpConnectTimeout)
+                          : 0;
+
+    /* A TCP connect that waited out its timeout and one the host refused (or
+       that could not be routed) both end as CONNECT_FAILED or
+       CONNECT_TRANSPORT_FAILED. Only the timeout takes the full time; allow
+       a little slack for the timer. */
+    const bool connect_class = (code == FREERDP_ERROR_CONNECT_FAILED) ||
+                               (code == FREERDP_ERROR_CONNECT_TRANSPORT_FAILED);
+    const bool timed_out = connect_class && timeout_ms > 0 && elapsed_ms + 250 >= timeout_ms;
+
+    session->callbacks.on_connect_error(session->callback_ctx, code, timed_out, timeout_ms,
+                                        freerdp_get_last_error_name(code),
+                                        freerdp_get_last_error_string(code));
 }
 
 static void notify_logon_error(redeep_session_t* session, uint32_t data, uint32_t type)
@@ -1087,8 +1113,10 @@ int redeep_session_start(redeep_session_t* session)
         return -1;
     }
 
+    const UINT64 connect_started = GetTickCount64();
     if (!freerdp_connect(instance))
     {
+        notify_connect_error(session, GetTickCount64() - connect_started);
         notify_state(session, REDEEP_STATE_FAILED);
         return -1;
     }

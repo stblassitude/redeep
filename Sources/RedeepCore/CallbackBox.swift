@@ -97,3 +97,15 @@ func onClipboardClearedTrampoline(_ ctx: UnsafeMutableRawPointer?) {
     guard let box = box(ctx) else { return }
     DispatchQueue.main.async { box.session?.onClipboardCleared?() }
 }
+
+func onConnectErrorTrampoline(_ ctx: UnsafeMutableRawPointer?, _ code: UInt32, _ timedOut: Bool, _ timeoutMs: UInt32, _ name: UnsafePointer<CChar>?, _ description: UnsafePointer<CChar>?) {
+    guard let box = box(ctx) else { return }
+    let error = RDPConnectError(
+        code: code,
+        timedOut: timedOut,
+        timeoutMilliseconds: timeoutMs,
+        name: name.map { String(cString: $0) },
+        freeRDPDescription: description.map { String(cString: $0) }
+    )
+    DispatchQueue.main.async { box.session?.onConnectError?(error) }
+}

@@ -29,6 +29,9 @@ public final class RDPSession: @unchecked Sendable {
     public var onRemoteCursorNull: (() -> Void)?
     public var onRemoteCursorDefault: (() -> Void)?
     public var onRemoteCursorPosition: ((UInt32, UInt32) -> Void)?
+    /// The connection attempt failed — why. Delivered before the `.failed`
+    /// state change.
+    public var onConnectError: ((RDPConnectError) -> Void)?
     /// Logon error (data = code, type = error type).
     public var onLogOnError: ((UInt32, UInt32) -> Void)?
     /// The host's framebuffer-resize support changed (true = supports resize).
@@ -104,6 +107,7 @@ public final class RDPSession: @unchecked Sendable {
         callbacks.on_resize_supported = onResizeSupportedTrampoline
         callbacks.on_clipboard_received = onClipboardReceivedTrampoline
         callbacks.on_clipboard_cleared = onClipboardClearedTrampoline
+        callbacks.on_connect_error = onConnectErrorTrampoline
 
         let box = Unmanaged.passRetained(callbackBox)
         lock.lock()

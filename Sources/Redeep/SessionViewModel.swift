@@ -18,6 +18,11 @@ final class SessionViewModel: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var isConnected = false
     @Published var errorMessage: String?
+    /// FreeRDP's name for the error (e.g. ERRCONNECT_CONNECT_FAILED), shown
+    /// small under the message for troubleshooting.
+    @Published private(set) var errorDetail: String?
+    /// What the connection attempt is doing right now, for the status panel.
+    @Published private(set) var statusText = "Connecting…"
     /// Whether the host supports dynamic framebuffer resizing (resizable mode).
     @Published private(set) var resizeSupported = false
     /// The desktop size the host actually uses. Starts as the requested size
@@ -51,6 +56,8 @@ final class SessionViewModel: ObservableObject {
         guard phase == .idle else { return }
 
         errorMessage = nil
+        errorDetail = nil
+        statusText = "Connecting to \(connection.hostname)…"
         phase = .connecting
         isConnected = false
 
@@ -59,6 +66,14 @@ final class SessionViewModel: ObservableObject {
 
         session.onStateChange = { [weak self] state in
             self?.handleStateChange(state)
+        }
+        session.onConnectError = { [weak self] error in
+            guard let self, !error.isCancelled else { return }
+            self.errorMessage = error.message(
+                hostname: self.connection.hostname,
+                port: UInt16(clamping: self.connection.port)
+            )
+            self.errorDetail = error.name
         }
         session.onLogOnError = { [weak self] data, type in
             self?.errorMessage = "Logon failed (error \(data), type \(type))."
@@ -95,6 +110,9 @@ final class SessionViewModel: ObservableObject {
     private func handleStateChange(_ state: RDPConnectionState) {
         switch state {
         case .connecting, .authenticating:
+            statusText = state == .authenticating
+                ? "Authenticating…"
+                : "Connecting to \(connection.hostname)…"
             phase = .connecting
             isConnected = false
         case .connected:
