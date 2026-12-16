@@ -12,7 +12,7 @@ final class RDPConnectionConfigTests: XCTestCase {
         XCTAssertTrue(config.autoLogon)
         XCTAssertTrue(config.grabMouse)
         XCTAssertTrue(config.softwareGdi)
-        XCTAssertTrue(config.acceptAllCertificates)
+        XCTAssertFalse(config.acceptAllCertificates)
         XCTAssertFalse(config.fullscreen)
         XCTAssertFalse(config.adminSession)
     }

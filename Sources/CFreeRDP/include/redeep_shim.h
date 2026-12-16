@@ -68,12 +68,18 @@ typedef struct {
     /* Authentication — called when credentials are missing/rejected. */
     bool (*on_auth_request)(void* ctx);
 
-    /* Certificate verification — called when the server presents an
-       unknown certificate. Return 1 to accept & store, 2 to accept for this
-       session only, 0 to deny. */
+    /* Certificate verification — called on the session thread when FreeRDP
+       cannot verify the server's certificate itself (not signed by a trusted
+       CA and not stored before), or when it differs from the stored one. For
+       a changed certificate the old_* arguments describe the stored one;
+       otherwise they are NULL. flags are FreeRDP's VERIFY_CERT_FLAG_* bits.
+       Blocks the connection until it returns. Return 1 to accept and store,
+       2 to accept for this session only, 0 to reject. */
     uint32_t (*on_certificate_verify)(void* ctx, const char* host, uint16_t port,
-                                      const char* subject, const char* issuer,
-                                      const char* fingerprint, uint32_t flags);
+                                      const char* common_name, const char* subject,
+                                      const char* issuer, const char* fingerprint,
+                                      const char* old_subject, const char* old_issuer,
+                                      const char* old_fingerprint, uint32_t flags);
 
     /* Connection state transitions. */
     void (*on_state_change)(void* ctx, int32_t state);

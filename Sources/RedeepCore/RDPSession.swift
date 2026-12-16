@@ -15,6 +15,10 @@ public final class RDPSession: @unchecked Sendable {
     private let workerFinished = DispatchSemaphore(value: 0)
     private let lock = NSLock()
     private var workerStarted = false
+    /// Set by `stop()`: certificate prompts after it are rejected at once.
+    private var stopRequested = false
+    /// The certificate prompt the session thread is waiting on, if any.
+    private var pendingCertificatePrompt: CertificatePrompt?
 
     // MARK: - Public callbacks (set by the app)
 
@@ -41,6 +45,10 @@ public final class RDPSession: @unchecked Sendable {
     public var onClipboardReceived: ((UInt32, Data) -> Void)?
     /// The server cleared its clipboard (an empty format list).
     public var onClipboardCleared: (() -> Void)?
+    /// The server's certificate needs the user's decision. Called on the main
+    /// thread; the connection waits until the reply closure is called (once).
+    /// When not set, such certificates are rejected.
+    public var onCertificateVerify: ((RDPCertificateInfo, @escaping @Sendable (RDPCertificateDecision) -> Void) -> Void)?
 
     public init() {}
 
@@ -131,8 +139,46 @@ public final class RDPSession: @unchecked Sendable {
 
     /// Request disconnect. Safe to call from any thread.
     public func stop() {
+        // Release a session thread waiting on a certificate prompt first, or
+        // it could never notice the stop.
+        lock.lock()
+        stopRequested = true
+        let prompt = pendingCertificatePrompt
+        pendingCertificatePrompt = nil
+        lock.unlock()
+        prompt?.resolve(.reject)
+
         guard let handle = currentHandle() else { return }
         redeep_session_stop(handle)
+    }
+
+    /// Ask the app about a certificate and wait for the answer. Called on the
+    /// session thread by the certificate callback.
+    func requestCertificateDecision(_ info: RDPCertificateInfo) -> RDPCertificateDecision {
+        let prompt = CertificatePrompt()
+        lock.lock()
+        guard !stopRequested else {
+            lock.unlock()
+            return .reject
+        }
+        pendingCertificatePrompt = prompt
+        lock.unlock()
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let handler = self.onCertificateVerify else {
+                prompt.resolve(.reject)
+                return
+            }
+            handler(info) { decision in prompt.resolve(decision) }
+        }
+        let decision = prompt.wait()
+
+        lock.lock()
+        if pendingCertificatePrompt === prompt {
+            pendingCertificatePrompt = nil
+        }
+        lock.unlock()
+        return decision
     }
 
     /// Request teardown and wait briefly for the worker to finish.

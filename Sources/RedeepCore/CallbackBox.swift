@@ -57,11 +57,36 @@ func onAuthRequestTrampoline(_ ctx: UnsafeMutableRawPointer?) -> Bool {
     return true
 }
 
-func onCertificateVerifyTrampoline(_ ctx: UnsafeMutableRawPointer?, _ host: UnsafePointer<CChar>?, _ port: UInt16, _ subject: UnsafePointer<CChar>?, _ issuer: UnsafePointer<CChar>?, _ fingerprint: UnsafePointer<CChar>?, _ flags: UInt32) -> UInt32 {
-    guard let _ = box(ctx) else { return 0 }
-    // No interactive prompting in v1 — accept (the caller's
-    // acceptAllCertificates flag governs whether this path is reached).
-    return 1
+/// Runs on the session thread and blocks it until the user has decided.
+/// Only reached when "accept server certificates" is off — the shim accepts
+/// every certificate itself otherwise.
+func onCertificateVerifyTrampoline(
+    _ ctx: UnsafeMutableRawPointer?,
+    _ host: UnsafePointer<CChar>?, _ port: UInt16,
+    _ commonName: UnsafePointer<CChar>?, _ subject: UnsafePointer<CChar>?,
+    _ issuer: UnsafePointer<CChar>?, _ fingerprint: UnsafePointer<CChar>?,
+    _ oldSubject: UnsafePointer<CChar>?, _ oldIssuer: UnsafePointer<CChar>?,
+    _ oldFingerprint: UnsafePointer<CChar>?, _ flags: UInt32
+) -> UInt32 {
+    guard let box = box(ctx), let session = box.session else {
+        return RDPCertificateDecision.reject.rawValue
+    }
+    func string(_ p: UnsafePointer<CChar>?) -> String { p.map { String(cString: $0) } ?? "" }
+    var previous: RDPCertificateInfo.Previous?
+    if oldSubject != nil || oldIssuer != nil || oldFingerprint != nil {
+        previous = .init(subject: string(oldSubject), issuer: string(oldIssuer), fingerprint: string(oldFingerprint))
+    }
+    let info = RDPCertificateInfo(
+        host: string(host),
+        port: port,
+        commonName: string(commonName),
+        subject: string(subject),
+        issuer: string(issuer),
+        fingerprint: string(fingerprint),
+        flags: flags,
+        previous: previous
+    )
+    return session.requestCertificateDecision(info).rawValue
 }
 
 func onStateChangeTrampoline(_ ctx: UnsafeMutableRawPointer?, _ state: Int32) {

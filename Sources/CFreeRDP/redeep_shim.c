@@ -714,13 +714,15 @@ static BOOL redeep_authenticate_ex(freerdp* instance, char** username, char** pa
     return TRUE;
 }
 
-static DWORD redeep_verify_certificate_ex(freerdp* instance, const char* host, UINT16 port,
-                                          const char* common_name, const char* subject,
-                                          const char* issuer, const char* fingerprint,
-                                          DWORD flags)
+/* Shared by the new- and changed-certificate callbacks. With "accept server
+   certificates" set, every certificate is accepted and stored; otherwise the
+   app asks the user. Without an app callback the certificate is rejected. */
+static DWORD redeep_verify_certificate(freerdp* instance, const char* host, UINT16 port,
+                                       const char* common_name, const char* subject,
+                                       const char* issuer, const char* fingerprint,
+                                       const char* old_subject, const char* old_issuer,
+                                       const char* old_fingerprint, DWORD flags)
 {
-    (void)common_name;
-
     if (!instance)
         return 0;
 
@@ -734,10 +736,20 @@ static DWORD redeep_verify_certificate_ex(freerdp* instance, const char* host, U
     if (session->callbacks.on_certificate_verify && session->callback_ctx)
     {
         return session->callbacks.on_certificate_verify(
-            session->callback_ctx, host, port, subject, issuer, fingerprint, flags);
+            session->callback_ctx, host, port, common_name, subject, issuer, fingerprint,
+            old_subject, old_issuer, old_fingerprint, flags);
     }
 
     return 0;
+}
+
+static DWORD redeep_verify_certificate_ex(freerdp* instance, const char* host, UINT16 port,
+                                          const char* common_name, const char* subject,
+                                          const char* issuer, const char* fingerprint,
+                                          DWORD flags)
+{
+    return redeep_verify_certificate(instance, host, port, common_name, subject, issuer,
+                                     fingerprint, NULL, NULL, NULL, flags);
 }
 
 static DWORD redeep_verify_changed_certificate_ex(freerdp* instance, const char* host,
@@ -747,9 +759,9 @@ static DWORD redeep_verify_changed_certificate_ex(freerdp* instance, const char*
                                                   const char* old_subject, const char* old_issuer,
                                                   const char* old_fingerprint, DWORD flags)
 {
-    (void)old_subject; (void)old_issuer; (void)old_fingerprint; (void)common_name;
-    return redeep_verify_certificate_ex(instance, host, port, common_name, subject, issuer,
-                                        fingerprint, flags);
+    return redeep_verify_certificate(instance, host, port, common_name, subject, issuer,
+                                     fingerprint, old_subject, old_issuer, old_fingerprint,
+                                     flags | VERIFY_CERT_FLAG_CHANGED);
 }
 
 static SSIZE_T redeep_retry_dialog(freerdp* instance, const char* what, size_t current,

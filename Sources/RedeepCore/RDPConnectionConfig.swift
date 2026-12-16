@@ -46,7 +46,7 @@ public struct RDPConnectionConfig: Sendable, Equatable {
         autoLogon: Bool = true,
         grabMouse: Bool = true,
         softwareGdi: Bool = true,
-        acceptAllCertificates: Bool = true,
+        acceptAllCertificates: Bool = false,
         fullscreen: Bool = false,
         adminSession: Bool = false
     ) {

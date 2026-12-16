@@ -29,7 +29,7 @@ struct SavedConnection: Identifiable, Codable, Hashable, Sendable {
         domain: String = "",
         desktopWidth: Int = 1280,
         desktopHeight: Int = 800,
-        acceptAllCertificates: Bool = true,
+        acceptAllCertificates: Bool = false,
         adminSession: Bool = false
     ) {
         self.id = id

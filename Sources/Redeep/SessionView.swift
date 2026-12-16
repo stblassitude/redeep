@@ -112,7 +112,28 @@ private struct SessionContent: View {
     /// it failed, and a button that cancels the attempt or closes the window.
     /// Fixed size — the scene's `.contentSize` resizability keeps the window
     /// from being resized while it shows the panel.
+    @ViewBuilder
     private var statusPanel: some View {
+        if let certificate = viewModel.pendingCertificate {
+            CertificatePromptView(
+                certificate: certificate,
+                onTrustAlways: { viewModel.answerCertificate(.trustAlways) },
+                onTrustOnce: { viewModel.answerCertificate(.trustOnce) },
+                onCancel: {
+                    viewModel.answerCertificate(.reject)
+                    dismissWindow()
+                }
+            )
+            .padding(20)
+            .frame(width: 520)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            progressPanel
+        }
+    }
+
+    /// Progress, or the error once the attempt failed.
+    private var progressPanel: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 12) {
                 Group {

@@ -29,6 +29,10 @@ final class SessionViewModel: ObservableObject {
     /// and follows the host: it can force a different size at connect time
     /// or resize the desktop later (on its own or in answer to a request).
     @Published private(set) var desktopSize: CGSize
+    /// A server certificate waiting for the user's decision; the connection
+    /// is paused until `answerCertificate(_:)` is called.
+    @Published private(set) var pendingCertificate: RDPCertificateInfo?
+    private var certificateReply: (@Sendable (RDPCertificateDecision) -> Void)?
 
     /// The underlying session, created by `connect()`. The view reads it to
     /// create the `RDPView` and wire rendering callbacks.
@@ -81,6 +85,17 @@ final class SessionViewModel: ObservableObject {
         session.onResizeSupported = { [weak self] supported in
             self?.resizeSupported = supported
         }
+        session.onCertificateVerify = { [weak self] info, reply in
+            guard let self else {
+                reply(.reject)
+                return
+            }
+            // Only one prompt at a time: a previous one still open is rejected.
+            self.certificateReply?(.reject)
+            self.certificateReply = reply
+            self.pendingCertificate = info
+            self.statusText = "Verifying certificate…"
+        }
 
         // Clipboard redirection: the bridge observes the pasteboard and pushes
         // the text to the session, and writes server-sent text to the pasteboard.
@@ -97,8 +112,20 @@ final class SessionViewModel: ObservableObject {
         session.start(config: connection.config)
     }
 
+    /// Answer the pending certificate prompt and let the connection continue.
+    func answerCertificate(_ decision: RDPCertificateDecision) {
+        let reply = certificateReply
+        certificateReply = nil
+        pendingCertificate = nil
+        statusText = "Connecting to \(connection.hostname)…"
+        reply?(decision)
+    }
+
     /// Tear down the session. Safe to call from any thread.
     func destroy() {
+        // Stopping the session also releases a pending certificate prompt.
+        certificateReply = nil
+        pendingCertificate = nil
         // Remove the pasteboard subscription before tearing down the session so
         // no more setClipboardText calls race the worker thread's cleanup.
         clipboardBridge?.stop()
@@ -128,6 +155,8 @@ final class SessionViewModel: ObservableObject {
             isConnected = false
             phase = .disconnected
         case .failed:
+            pendingCertificate = nil
+            certificateReply = nil
             errorMessage = errorMessage ?? "Connection failed. Check the hostname and credentials."
             phase = .failed
             isConnected = false
