@@ -64,7 +64,10 @@ final class HelpController: ObservableObject {
     /// one <language>.lproj folder of pages per language, and the shared
     /// stylesheet.
     static let directory: URL = {
-        if let bundled = Bundle.main.resourceURL?
+        // resourceURL is relative to the bundle's URL; made absolute, so the
+        // page URLs built from it (URLComponents drops a base URL) stay file
+        // URLs. WKWebView.loadFileURL throws on anything else.
+        if let bundled = Bundle.main.resourceURL?.absoluteURL
             .appendingPathComponent("Redeep.help/Contents/Resources", isDirectory: true),
            FileManager.default.fileExists(atPath: bundled.appendingPathComponent("en.lproj/index.html").path) {
             return bundled
@@ -93,7 +96,7 @@ final class HelpController: ObservableObject {
     private static func url(for topic: Topic) -> URL {
         var components = URLComponents(
             url: languageDirectory.appendingPathComponent(topic.path.page),
-            resolvingAgainstBaseURL: false
+            resolvingAgainstBaseURL: true
         )!
         components.fragment = topic.path.anchor
         return components.url!
