@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENDOR="$REPO_ROOT/vendor"
 # The FreeRDP release to build. Renovate proposes updates (see renovate.json).
 # renovate: datasource=github-tags depName=FreeRDP/FreeRDP
-FREERDP_VERSION="3.34.2"
+FREERDP_VERSION="3.35.0"
 FREERDP_URL="https://github.com/FreeRDP/FreeRDP.git"
 # FREERDP_SRC points at a FreeRDP checkout of your own, built as it is.
 SRC_DIR="${FREERDP_SRC:-$REPO_ROOT/.freerdp-src}"
